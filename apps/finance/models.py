@@ -597,3 +597,17 @@ class CategorisationRun(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"Categorisation {self.created_at:%Y-%m-%d %H:%M} — {self.transactions_changed} changed"
+
+
+class SeededDefault(TimeStampedModel):
+    """A built-in category or rule that has already been created once.
+
+    Seeding runs on every deploy. Recording what it created means a later
+    deploy never re-creates a default Laura deleted, and never overwrites one
+    she edited: her version is the books.
+    """
+
+    key = models.CharField(max_length=300, unique=True)
+
+    def __str__(self) -> str:
+        return self.key

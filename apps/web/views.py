@@ -78,18 +78,19 @@ from apps.finance.models import (
     ImportBatch,
     TransactionSource,
 )
-from apps.finance.seed import seed_all
 from apps.integrations.inkthreadable.sync import relink_supplier_orders, sync_orders as sync_inkthreadable_orders
 from apps.integrations.jobs import is_sync_running, start_job
+from apps.integrations.refresh import last_refresh
 from apps.integrations.models import SyncRun, SyncService
 from apps.integrations.shopify.sync import sync_all as sync_shopify_all
 from apps.analytics.reconciliation import apply_suggestions as apply_reconciliation_suggestions
 from apps.supplier.mapping import apply_suggestions as apply_mapping_suggestions
-from apps.web.bootstrap import ensure_operator_user
 from apps.web.exports import csv_response, money_cell, wants_csv
-from apps.sales.models import Customer, Order
+from apps.sales.models import Customer, Order, ShopifyPayout
 from apps.supplier.models import ProductMapping, SupplierOrder, SupplierProduct, VariantMapping
-from apps.web.charts import column_chart, line_chart, pie_slices, share_bars
+from apps.analytics.overview import uncategorised_split
+from apps.analytics.payouts import payout_fee_total
+from apps.web.charts import chart_spec, column_chart, pie_slices, share_bars
 
 
 def healthz(request):
@@ -103,7 +104,7 @@ def healthz(request):
 
 
 def dashboard(request):
-    """Cash dashboard from bank transactions — the Stage 1 view."""
+    """Cash & profit from the bank: the old front page, now under Money."""
     include_drawings = _flag(request, "drawings", default=False)
     sort = request.GET.get("sort", "total")
     if sort not in {"name", "kind", "count", "total", "share"}:
@@ -123,8 +124,38 @@ def dashboard(request):
         }
         for row in monthly_series(date_range, mode=Mode.STANDARD)
     ]
-    months = column_chart(month_rows, ["revenue", "profit", "expenses"])
-    profit_line = line_chart(month_rows, ["profit", "revenue"])
+    months_chart = chart_spec(
+        "columns",
+        labels=[row["label"] for row in month_rows],
+        series=[
+            {"label": "Money in", "values": [row["revenue"] for row in month_rows], "kind": "bar"},
+            {"label": "Money out", "values": [row["expenses"] for row in month_rows], "kind": "bar"},
+            {"label": "Profit", "values": [row["profit"] for row in month_rows], "kind": "line"},
+        ],
+        xLabel="Month",
+    )
+    # Where the money went: spending only. Revenue is not "where money went",
+    # and salary/tithe only appear when they are included above.
+    spend_kinds = {CategoryKind.COGS, CategoryKind.SHIPPING, CategoryKind.FEES, CategoryKind.OPERATING}
+    if include_drawings:
+        spend_kinds.add(CategoryKind.DISTRIBUTION)
+    spend = [row for row in metrics.by_category if row["kind"] in spend_kinds and row["total"] < 0]
+    spend_total = sum((row["magnitude"] for row in spend), ZERO)
+    spend_chart = chart_spec(
+        "hbar",
+        rows=[
+            {
+                "label": row["name"],
+                "value": row["magnitude"],
+                "extra": [["Share of spending", f"{(row['magnitude'] / spend_total * 100):.0f}%" if spend_total else "—"]],
+            }
+            for row in sorted(spend, key=lambda r: -r["magnitude"])[:8]
+        ],
+        valueLabel="Spent",
+        rowLabel="Category",
+    )
+    card_fees = payout_fee_total(date_range)
+    uncategorised = uncategorised_split(date_range)
 
     rows = [
         ("Revenue", metrics.revenue),
@@ -183,7 +214,7 @@ def dashboard(request):
         request,
         "web/dashboard.html",
         {
-            "nav": "cash",
+            "nav": "money",
             "date_range": date_range,
             "presets": PRESETS,
             "selected_preset": preset,
@@ -198,8 +229,12 @@ def dashboard(request):
                 "revenue_pct": comparison.change("revenue"),
                 "profit_pct": profit_change,
             },
-            "months": months,
-            "profit_line": profit_line,
+            "months_chart": months_chart,
+            "spend_chart": spend_chart,
+            "spend_total": spend_total,
+            "card_fees": card_fees,
+            "has_payouts": ShopifyPayout.objects.exists(),
+            "uncategorised": uncategorised,
             "rows": [(label, fmt(value)) for label, value in rows],
             "contribution_margin": metrics.contribution_margin_pct,
             "net_margin": displayed_margin,
@@ -340,8 +375,6 @@ def insights(request):
 
 def integrations(request):
     """Connection and sync status for every data source."""
-    seed_all()
-    ensure_operator_user()
     if request.method == "POST":
         return _integrations_post(request)
 
@@ -413,9 +446,10 @@ def integrations(request):
                 f"{CashLink.objects.filter(confidence='confirmed').count()} confirmed, "
                 f"{CashLink.objects.filter(confidence='suggested').count()} suggested"
             ),
-            "warning": "Open Reconciliation to match Shopify days to Stripe and invoices to Inkthreadable",
+            "warning": "Printer bills are matched on Printer bills; Shopify money on Shopify payouts",
         },
     ]
+    refresh = last_refresh()
     return render(
         request,
         "web/integrations.html",
@@ -423,6 +457,11 @@ def integrations(request):
             "nav": "integrations",
             "sources": sources,
             "sync_running": is_sync_running(),
+            "last_refresh": refresh,
+            "last_refresh_steps": list(((refresh.stats or {}).get("steps") or {}).items()) if refresh else [],
+            "last_bank_date": BankTransaction.objects.order_by("-occurred_on")
+            .values_list("occurred_on", flat=True)
+            .first(),
             "needs_bank": not BankTransaction.objects.exists(),
             "needs_shop": not Order.objects.exists(),
         },
@@ -1168,14 +1207,25 @@ def orders(request):
         "lines", "supplier_orders", "refunds"
     )
     free_count = qs.filter(total_price=0).count()
-    if hide_free:
+    only_free = request.GET.get("free") == "only"
+    if only_free:
+        # Free orders that were printed and posted (giveaways, 100% codes),
+        # not free digital downloads.
+        qs = qs.filter(total_price=0, lines__requires_shipping=True).distinct()
+        hide_free = False
+    elif hide_free:
         qs = qs.exclude(total_price=0)
     rows = list(qs.order_by(sort)[:200])
-    resolver = CostResolver()
+    # Reuse the cached all-orders profit instead of recosting 200 orders.
+    cached = {profit.order.pk: profit for profit in compute_order_profits()}
+    resolver = None
     for order in rows:
         order.is_free = order.total_price == 0
         order.is_digital = order.is_free and not any(line.requires_shipping for line in order.lines.all())
-        profit = compute_order_profit(order, resolver=resolver)
+        profit = cached.get(order.pk)
+        if profit is None:
+            resolver = resolver or CostResolver([line.variant_id for o in rows for line in o.lines.all() if line.variant_id])
+            profit = compute_order_profit(order, resolver=resolver)
         order.contribution_profit = profit.contribution_profit
         order.profit_complete = profit.is_complete
     if wants_csv(request):
@@ -1204,6 +1254,7 @@ def orders(request):
             "shown": len(rows),
             "free_count": free_count,
             "hide_free": hide_free,
+            "only_free": only_free,
             "sort": sort,
         },
     )

@@ -1,0 +1,117 @@
+{% extends "web/base.html" %}
+{% load humanize %}
+
+{% block subtitle %}Each payment Shopify sent to Monzo: what sold, what Shopify kept, and the bank row it became.{% endblock %}
+{% block tools %}{% include "web/_export.html" %}{% endblock %}
+
+{% block content %}
+  {% include "web/_period.html" %}
+
+  {% if not report.has_payouts %}
+    <div class="note">No payouts yet. They arrive with the next update (<a href="/integrations/">Data &amp; sync</a>).</div>
+  {% else %}
+  <div class="cards">
+    <div class="card">
+      <div class="label">Paid to Monzo</div>
+      <div class="value">£{{ report.paid_out|floatformat:2|intcomma }}</div>
+      <div class="period">{{ report.payouts|length }} payout{{ report.payouts|length|pluralize }}</div>
+    </div>
+    <div class="card">
+      <div class="label">Card fees</div>
+      <div class="value">£{{ report.fees|floatformat:2|intcomma }}</div>
+      <div class="period">{% if report.fee_rate_pct is not None %}{{ report.fee_rate_pct }}% of £{{ report.gross_sales|floatformat:0|intcomma }} card sales{% endif %}</div>
+    </div>
+    <div class="card">
+      <div class="label">Found in the bank</div>
+      <div class="value">{{ report.matched_count }}</div>
+      <div class="period">{% if missing %}<span class="status warning">{{ missing|length }} not found</span>{% else %}<span class="status good">all found</span>{% endif %}</div>
+    </div>
+    <div class="card">
+      <div class="label">Not in Monzo yet</div>
+      <div class="value">£{{ waiting_total|floatformat:2|intcomma }}</div>
+      <div class="period">{% if waiting %}{{ waiting|length }} paid after your last bank upload ({{ last_bank|date:"j M" }}){% endif %}{% if waiting and report.in_transit_count %} · {% endif %}{% if report.in_transit_count %}{{ report.in_transit_count }} on the way{% endif %}{% if not waiting and not report.in_transit_count %}nothing pending{% endif %}</div>
+    </div>
+  </div>
+
+  {% if missing %}
+    <section class="panel">
+      <h2>Not found in the bank</h2>
+      <p class="muted small">Shopify says these were paid, but no Monzo deposit of the same amount arrived within 5 days. If you can see it, pick it below.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Issued</th><th class="num">Amount</th><th>Pick the deposit</th></tr></thead>
+        <tbody>
+          {% for p in missing %}
+            <tr>
+              <td>{{ p.issued_on|date:"j M Y" }}</td>
+              <td class="num">£{{ p.net }}</td>
+              <td>
+                <form class="cat-form" method="post">{% csrf_token %}
+                  <input type="hidden" name="payout_id" value="{{ p.pk }}">
+                  <label class="sr-only" for="dep-{{ p.pk }}">Deposit</label>
+                  <select id="dep-{{ p.pk }}" name="bank_transaction">
+                    <option value="">Choose…</option>
+                    {% for d in p.candidates %}<option value="{{ d.pk }}">{{ d.occurred_on|date:"j M" }} · £{{ d.amount }} · {{ d.counterparty|truncatechars:22 }}</option>{% endfor %}
+                  </select>
+                  <button class="btn btn-small" type="submit">Link</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  {% endif %}
+
+  {% if report.orphan_deposits %}
+    <div class="note">
+      <strong>{{ report.orphan_deposits|length }} Shopify/Stripe deposit{{ report.orphan_deposits|length|pluralize }} in Monzo with no payout:</strong>
+      {% for d in report.orphan_deposits|slice:":6" %}{{ d.occurred_on|date:"j M Y" }} £{{ d.amount }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if report.orphan_deposits|length > 6 %}…{% endif %}.
+      Usually money from before Shopify Payments, or a payout Shopify split differently.
+    </div>
+  {% endif %}
+
+  {% if chart %}
+    <figure class="chart-card" data-chart="payout-chart" aria-label="Payouts and card fees by month">
+      <div class="chart-title">Payouts and fees by month</div>
+      <div class="chart-body"></div>
+    </figure>
+    {{ chart|json_script:"payout-chart" }}
+  {% endif %}
+
+  <h2>Every payout</h2>
+  <div class="table-wrap"><table>
+    <thead>
+      <tr><th>Issued</th><th class="num">Sales</th><th class="num">Refunds</th><th class="num">Fees</th><th class="num">Paid out</th><th>In Monzo</th><th>Orders</th></tr>
+    </thead>
+    <tbody>
+      {% for p in report.payouts %}
+        <tr>
+          <td>{{ p.issued_on|date:"j M Y" }}{% if p.status != "paid" %}<span class="sub">{{ p.get_status_display }}</span>{% endif %}</td>
+          <td class="num">£{{ p.gross_sales }}</td>
+          <td class="num">{% if p.refunds %}£{{ p.refunds }}{% else %}—{% endif %}</td>
+          <td class="num">£{{ p.fees }}</td>
+          <td class="num {% if p.net < 0 %}neg{% endif %}">£{{ p.net }}</td>
+          <td>
+            {% if p.bank_transaction %}
+              <span class="status good">{{ p.bank_transaction.occurred_on|date:"j M" }}</span>
+              {% if p.matched_by == "manual" %}<span class="sub">linked by hand</span>{% endif %}
+            {% elif p.net < 0 %}
+              <span class="sub">taken from your balance (refunds)</span>
+            {% elif last_bank and p.issued_on > last_bank %}
+              <span class="sub">after latest upload</span>
+            {% elif p.status == "paid" %}
+              <span class="status warning">not found</span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="small">{% for name in p.order_names|slice:":6" %}{{ name }}{% if not forloop.last %} {% endif %}{% endfor %}{% if p.order_names|length > 6 %} +{{ p.order_names|length|add:"-6" }}{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="muted">No payouts in this period.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <form method="post" class="actions">{% csrf_token %}<input type="hidden" name="action" value="rematch"><button class="btn btn-small" type="submit">Match again by amount and date</button></form>
+  {% endif %}
+{% endblock %}
+
+{% block footer %}A payout links to a Monzo deposit of exactly the same amount, from a day before to five days after Shopify issued it. Links you pick by hand are never changed automatically.{% endblock %}

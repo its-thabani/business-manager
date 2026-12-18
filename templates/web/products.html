@@ -113,7 +113,7 @@
   {% if hide_inactive and inactive_count %}
     <p class="period muted">{{ inactive_count }} archived or draft listing{{ inactive_count|pluralize }} hidden. Shopify still has them for old orders; they are not live.</p>
   {% endif %}
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if sort == 'name' %}on{% endif %}" href="?{{ range_query }}&amp;sort=name{% if not hide_free %}&amp;hide_free=0{% endif %}{% if not hide_zero %}&amp;hide_zero=0{% endif %}{% if not hide_inactive %}&amp;hide_inactive=0{% endif %}">Product</a></th>
@@ -172,5 +172,5 @@
         <tr><td colspan="9" class="muted">No products match these filters. Sync Shopify orders first, or show free / zero-order rows.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

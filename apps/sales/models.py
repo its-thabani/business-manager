@@ -28,7 +28,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.db import models
-from django.db.models import F, Q, QuerySet, Sum
+from django.db.models import F, Sum
 
 from apps.core.models import MoneyField, QuantityField, TimeStampedModel
 
@@ -393,3 +393,54 @@ class RefundLine(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.quantity} × {self.order_line.title} refunded"
+
+
+class PayoutStatus(models.TextChoices):
+    SCHEDULED = "scheduled", "Scheduled"
+    IN_TRANSIT = "in_transit", "In transit"
+    PAID = "paid", "Paid"
+    FAILED = "failed", "Failed"
+    CANCELED = "canceled", "Cancelled"
+    UNKNOWN = "unknown", "Unknown"
+
+
+class ShopifyPayout(TimeStampedModel):
+    """One Shopify Payments payout: what Shopify sent to the bank, net of fees.
+
+    Shopify states the exact amount, so matching it to the Monzo deposit is a
+    lookup, not an estimate. ``bank_transaction`` is that deposit once found.
+    """
+
+    shopify_id = models.CharField(max_length=64, unique=True)
+    issued_on = models.DateField(db_index=True)
+    status = models.CharField(max_length=20, choices=PayoutStatus.choices, default=PayoutStatus.UNKNOWN)
+    currency = models.CharField(max_length=3, default="GBP")
+
+    net = MoneyField(help_text="What lands in the bank")
+    gross_sales = MoneyField(default=Decimal("0.00"), help_text="Card charges before fees")
+    refunds = MoneyField(default=Decimal("0.00"), help_text="Refunds taken out of this payout, as a positive amount")
+    adjustments = MoneyField(default=Decimal("0.00"), help_text="Adjustments, reserves and retries (signed)")
+    fees = MoneyField(default=Decimal("0.00"), help_text="Card processing fees, as a positive amount")
+
+    order_names = models.JSONField(default=list, blank=True, help_text="Shopify orders paid out in this payout")
+
+    bank_transaction = models.OneToOneField(
+        "finance.BankTransaction",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="shopify_payout",
+    )
+    matched_by = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=[("auto", "Exact amount and date"), ("manual", "Chosen by hand")],
+    )
+    raw = models.JSONField(default=dict, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-issued_on", "-pk"]
+
+    def __str__(self) -> str:
+        return f"Payout £{self.net} on {self.issued_on:%d %b %Y}"

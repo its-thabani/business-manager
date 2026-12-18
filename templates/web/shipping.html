@@ -86,7 +86,7 @@
   </div>
 
   <h2>By country</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if sort == 'country' %}on{% endif %}" href="?{{ range_query }}&amp;sort=country&amp;osort={{ osort }}{% if free_only %}&amp;free=1{% endif %}">Country</a></th>
@@ -111,10 +111,10 @@
         <tr><td colspan="6" class="muted">No physical orders in this period.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 
   <h2>{% if free_only %}Free-postage orders{% else %}Physical orders{% endif %}</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if osort == 'name' %}on{% endif %}" href="?{{ range_query }}&amp;sort={{ sort }}&amp;osort=name{% if free_only %}&amp;free=1{% endif %}">Order</a></th>
@@ -141,5 +141,5 @@
         <tr><td colspan="7" class="muted">{% if free_only %}No free-postage physical orders in this period.{% else %}No physical orders in this period.{% endif %}</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

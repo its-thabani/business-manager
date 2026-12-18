@@ -285,7 +285,7 @@ def test_persist_refuses_to_clobber_a_confirmed_link(make_txn, category_by_name,
     assert saved.is_confirmed
 
 
-def test_reconciliation_page_shows_the_gap(client, make_product, make_order, make_txn, category_by_name):
+def test_printer_bills_page_points_shopify_money_to_payouts(client, make_product, make_order, make_txn, category_by_name):
     product = make_product(variants=[("Black", "L", "20.00")])
     make_order(
         lines=[(product.variants.get(), 1, "20.00")],
@@ -303,12 +303,10 @@ def test_reconciliation_page_shows_the_gap(client, make_product, make_order, mak
 
     response = client.get("/reconciliation/?range=all")
 
+    # The page is now Printer bills; Shopify money moved to Shopify payouts.
     assert response.status_code == 200
-    assert b"Expected after fees" in response.content
-    assert b"card processing" in response.content
-    assert b"19.00" in response.content
-    assert b"suggested" in response.content
-    assert b"Monthly sales vs payouts" in response.content
+    assert b"Paid to Inkthreadable" in response.content
+    assert b"/payouts/" in response.content
 
 
 def test_confirming_a_suggestion_from_the_page(

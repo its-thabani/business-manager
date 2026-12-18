@@ -173,7 +173,15 @@ class TestShopifyConfiguration:
         }
         client = ShopifyClient()
         assert client.store == "scctj4-i8.myshopify.com"
-        assert client.base_url == "https://scctj4-i8.myshopify.com/admin/api/2025-01/"
+        # An out-of-support version left on the host is lifted to the minimum.
+        assert client.base_url == "https://scctj4-i8.myshopify.com/admin/api/2026-10/"
+
+    def test_a_newer_configured_api_version_is_kept(self, settings):
+        from apps.integrations.shopify.client import effective_api_version
+
+        assert effective_api_version("2027-01") == "2027-01"
+        assert effective_api_version("2025-01") == "2026-10"
+        assert effective_api_version("") == "2026-10"
 
     def test_the_token_is_sent_in_the_shopify_header(self, settings):
         settings.SHOPIFY = {

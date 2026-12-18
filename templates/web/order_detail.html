@@ -9,7 +9,7 @@
   </p>
 
   <h2>Revenue</h2>
-  <table class="breakdown">
+  <div class="table-wrap"><table class="breakdown">
     <tr><td>+ Product revenue</td><td class="num">£{{ profit.product_revenue }}</td></tr>
     <tr><td>+ Shipping charged</td><td class="num">£{{ profit.shipping_charged }}</td></tr>
     <tr><td>− Discounts</td><td class="num">£{{ profit.discounts }}</td></tr>
@@ -20,10 +20,10 @@
       <tr><td>Checkout tax <span class="muted">(kept in sales)</span></td><td class="num">£{{ profit.tax }}</td></tr>
     {% endif %}
     <tr class="total"><td>Net sales</td><td class="num">£{{ profit.net_sales }}</td></tr>
-  </table>
+  </table></div>
 
   <h2>Costs</h2>
-  <table class="breakdown">
+  <div class="table-wrap"><table class="breakdown">
     <tr>
       <td>− Inkthreadable product <span class="muted">(net of VAT)</span></td>
       <td class="num">{% if profit.supplier_product_cost is not None %}{{ profit.supplier_product_cost }}{% else %}—{% endif %}</td>
@@ -58,7 +58,7 @@
       <td>Margin</td>
       <td class="num">{% if profit.margin_pct is not None %}{{ profit.margin_pct }}%{% else %}—{% endif %}</td>
     </tr>
-  </table>
+  </table></div>
   {% if profit.supplier_tax %}
     <p class="muted">
       Printer VAT is a cost: the business is not VAT-registered, so it is not
@@ -74,7 +74,7 @@
   {% endif %}
 
   <h2>Lines</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th>Item</th>
@@ -95,5 +95,5 @@
         </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

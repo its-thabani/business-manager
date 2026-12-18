@@ -152,7 +152,7 @@
   </div>
 
   <h2>Side by side</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th></th>
@@ -197,7 +197,7 @@
         <td class="num">{% if result.projected.is_complete %}£{{ result.projected.profit|floatformat:2 }}{% else %}—{% endif %}</td>
       </tr>
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}
 
 {% block footer %}

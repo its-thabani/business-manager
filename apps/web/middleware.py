@@ -30,3 +30,46 @@ class RequireLoginMiddleware:
             login = settings.LOGIN_URL
             return redirect(f"{login}?next={path}")
         return self.get_response(request)
+
+
+class DataChangedMiddleware:
+    """After any successful form post, tell the figure cache the data moved.
+
+    Most writes update ``updated_at`` (which the cache already watches), but
+    bulk updates and deletes of related rows do not, so this is the safety net.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.method == "POST" and response.status_code < 400:
+            from apps.analytics.cache import bump
+
+            try:
+                bump()
+            except Exception:  # noqa: BLE001 - never fail a request over the cache
+                pass
+        return response
+
+
+class AutoRefreshMiddleware:
+    """Start the twice-daily background refresh when someone opens a page."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if (
+            request.method == "GET"
+            and response.status_code == 200
+            and getattr(request, "user", None) is not None
+            and request.user.is_authenticated
+            and not request.path.startswith(("/static/", "/admin/", "/healthz"))
+        ):
+            from apps.integrations.refresh import maybe_auto_refresh
+
+            maybe_auto_refresh()
+        return response

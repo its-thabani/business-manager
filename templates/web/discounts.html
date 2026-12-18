@@ -75,7 +75,7 @@
   </div>
 
   <h2>By code</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if sort == 'code' %}on{% endif %}" href="?{{ range_query }}&amp;sort=code&amp;osort={{ osort }}{% if code %}&amp;code={{ code|urlencode }}{% endif %}{% if not hide_digital %}&amp;hide_digital=0{% endif %}">Code</a></th>
@@ -100,10 +100,10 @@
         <tr><td colspan="5" class="muted">No discounts in this period.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 
   <h2>{% if code %}Orders · {{ code }}{% else %}Discounted orders{% endif %}</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if osort == 'name' %}on{% endif %}" href="?{{ range_query }}&amp;sort={{ sort }}&amp;osort=name{% if code %}&amp;code={{ code|urlencode }}{% endif %}{% if not hide_digital %}&amp;hide_digital=0{% endif %}">Order</a></th>
@@ -128,5 +128,5 @@
         <tr><td colspan="6" class="muted">No discounted orders{% if code %} for this code{% endif %} in this period.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

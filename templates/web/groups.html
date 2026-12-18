@@ -45,7 +45,7 @@
     </div>
   {% endif %}
 
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if sort == 'name' %}on{% endif %}" href="?{{ range_query }}&amp;sort=name{% if not hide_free %}&amp;hide_free=0{% endif %}">Group</a></th>
@@ -76,5 +76,5 @@
         <tr><td colspan="7" class="muted">No groups yet.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

@@ -26,6 +26,20 @@ from apps.supplier.models import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _plain_static_and_fresh_cache(settings):
+    """Tests need neither collectstatic nor figures cached by an earlier test."""
+    from apps.analytics import cache
+
+    settings.STORAGES = {
+        **settings.STORAGES,
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+    cache.clear()
+    yield
+    cache.clear()
+
+
 @pytest.fixture
 def seeded(db):
     """A database with the standard categories and rules in place."""

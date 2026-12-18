@@ -1,118 +1,79 @@
 {% extends "web/base.html" %}
 
-{% block subtitle %}Keep the books current — all from this page{% endblock %}
+{% block subtitle %}Bring the figures up to date. Shopify and Inkthreadable also update by themselves twice a day.{% endblock %}
 
 {% block content %}
   {% if sync_running %}
     <meta http-equiv="refresh" content="15">
-    <div class="oknote">
-      An update is running. This page refreshes itself every 15 seconds until it finishes.
-      You can leave it open.
-    </div>
+    <div class="banner" role="status"><span class="spinner" aria-hidden="true"></span>An update is running. This page reloads every 15 seconds until it finishes. You can leave it, too.</div>
   {% endif %}
 
   {% if needs_bank or needs_shop %}
-    <div class="note">
-      <strong>First-time setup.</strong>
-      Upload a bank file below
-      {% if needs_shop %}and press <em>Update Shopify</em>{% endif %}.
-      Then <em>Update Inkthreadable</em>, then <em>Link supplier orders</em>
-      (that also rebuilds blanks such as AT002 / AWDis 180 from stored invoices).
-      Nothing here needs a computer terminal.
-    </div>
+    <div class="note"><strong>First-time setup.</strong> Upload a Monzo CSV below, then press <em>Update everything</em>.</div>
   {% endif %}
 
-  <h2>Bank files</h2>
-  <p class="muted">
-    Upload next month’s Monzo CSV even if it still contains earlier months.
-    Rows already held are left untouched, including categories you set by hand.
-  </p>
-  <form method="post" enctype="multipart/form-data" class="card" style="margin-top:1rem">{% csrf_token %}
-    <label for="monzo_csv">Monzo CSV</label>
-    <input type="file" name="monzo_csv" id="monzo_csv" accept=".csv,text/csv">
-    <div class="actions">
-      <button class="btn btn-primary" type="submit">Import bank CSV</button>
-    </div>
-  </form>
+  <div class="grid-2">
+    <section class="panel">
+      <h2>1 · Shop, printer and payouts</h2>
+      <p class="muted small">Gets new orders, products, Shopify payouts and visitor numbers from Shopify, and print jobs from Inkthreadable. It then links them and suggests matches. Choices you made by hand are kept.</p>
+      <form method="post" action="/refresh/">{% csrf_token %}<input type="hidden" name="next" value="/integrations/">
+        <button class="btn btn-primary" type="submit"{% if sync_running %} disabled{% endif %}>Update everything</button>
+      </form>
+      {% if last_refresh %}
+        <p class="small" style="margin-bottom:.3rem">Last full update: {{ last_refresh.finished_at|default:last_refresh.started_at|date:"j M Y H:i" }} ({{ last_refresh.finished_at|default:last_refresh.started_at|timesince }} ago)</p>
+        <ul class="todo">
+          {% for name, step in last_refresh_steps %}
+            <li style="padding:.3rem 0">
+              <span class="icon {% if step.ok %}good{% else %}critical{% endif %}" aria-hidden="true">{% if step.ok %}✓{% else %}!{% endif %}</span>
+              <div class="body"><strong style="font-weight:500">{{ name }}</strong>{% if not step.ok %}<span>{{ step.error }}</span>{% endif %}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
 
-  <p class="muted" style="margin-top:1.25rem">
-    Or upload the Finance Dashboard spreadsheet once, to bring in older bank history.
-    The spreadsheet is only read. It is never overwritten.
-  </p>
-  <form method="post" enctype="multipart/form-data" class="card" style="margin-top:.75rem">{% csrf_token %}
-    <label for="workbook">Finance Dashboard (.xlsx)</label>
-    <input type="file" name="workbook" id="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-    <div class="actions">
-      <button class="btn" type="submit">Import spreadsheet</button>
-    </div>
-  </form>
-
-  <h2>Shop updates</h2>
-  <p class="muted">
-    Press a button. Shopify is usually a few minutes. Inkthreadable can take much longer
-    the first time — leave this page open so the update can finish.
-  </p>
-  <p class="muted">
-    <strong>Update Inkthreadable</strong> pulls the print jobs you placed with them
-    (items, net product price, postage, VAT).
-    <strong>Link supplier orders</strong> then attaches those jobs to Shopify orders
-    using the order reference, and rebuilds Blanks. About
-    <em>216 linked</em> means that many printer invoices already point at a Shopify
-    order. Unlinked jobs are usually Wix / Etsy / the website, or a missing ref.
-    Product profit uses the linked invoice when there is one (print + postage +
-    VAT, because VAT is not claimed back). Mapping is the
-    fallback when a job is not linked.
-  </p>
-  <div class="actions">
-    <form method="post">{% csrf_token %}
-      <input type="hidden" name="action" value="sync_shopify">
-      <button class="btn btn-primary" type="submit"{% if sync_running %} disabled{% endif %}>Update Shopify</button>
-    </form>
-    <form method="post">{% csrf_token %}
-      <input type="hidden" name="action" value="sync_inkthreadable">
-      <button class="btn btn-primary" type="submit"{% if sync_running %} disabled{% endif %}>Update Inkthreadable</button>
-    </form>
-    <form method="post">{% csrf_token %}
-      <input type="hidden" name="action" value="relink">
-      <button class="btn" type="submit"{% if sync_running %} disabled{% endif %}>Link supplier orders</button>
-    </form>
-    <form method="post">{% csrf_token %}
-      <input type="hidden" name="action" value="suggest_mappings">
-      <button class="btn" type="submit"{% if sync_running %} disabled{% endif %}>Suggest product mappings</button>
-    </form>
-    <form method="post">{% csrf_token %}
-      <input type="hidden" name="action" value="suggest_reconciliation">
-      <button class="btn" type="submit">Suggest bank matches</button>
-    </form>
+    <section class="panel">
+      <h2>2 · Bank (Monzo)</h2>
+      <p class="muted small">Monzo can't be connected on this plan, so upload its CSV export every few weeks. Upload the whole export: rows already here are skipped, and categories you set by hand are kept.</p>
+      <form method="post" enctype="multipart/form-data">{% csrf_token %}
+        <label for="monzo_csv">Monzo CSV</label>
+        <input type="file" name="monzo_csv" id="monzo_csv" accept=".csv,text/csv">
+        <div class="actions"><button class="btn btn-primary" type="submit">Import bank CSV</button></div>
+      </form>
+      <p class="small">Latest bank row: {% if last_bank_date %}{{ last_bank_date|date:"j M Y" }}{% else %}none yet{% endif %}</p>
+    </section>
   </div>
-  <p class="muted">
-    <strong>Link supplier orders</strong> also rebuilds the Blanks list from invoices
-    already stored (that is how the AWDis 180 / AT002 tee appears). Leave the page
-    open while it runs. Then press <strong>Suggest product mappings</strong>.
-  </p>
 
   <h2>Data sources</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Source</th>
-        <th>Last update</th>
-        <th>Records</th>
-        <th>Notes</th>
-      </tr>
-    </thead>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Source</th><th>Last update</th><th>Records</th><th>Notes</th></tr></thead>
     <tbody>
       {% for source in sources %}
         <tr>
-          <td>
-            {% if source.ok %}<span class="pos">✓</span>{% else %}<span class="warn">⚠</span>{% endif %}
-            {{ source.name }}
-          </td>
+          <td><span class="status {% if source.ok %}good{% else %}warning{% endif %}">{{ source.name }}</span></td>
           <td class="muted">{% if source.last %}{{ source.last|date:"j M Y H:i" }}{% else %}—{% endif %}</td>
           <td>{{ source.detail }}</td>
-          <td class="muted">{% if source.warning %}<span class="warn">{{ source.warning }}</span>{% else %}—{% endif %}</td>
+          <td class="muted">{{ source.warning|default:"—" }}</td>
         </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
+
+  <details class="more">
+    <summary>Advanced: run one step at a time</summary>
+    <p class="muted small">Only needed when something looks stuck. <em>Update everything</em> runs all of these in this order.</p>
+    <div class="actions">
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync_shopify"><button class="btn" type="submit"{% if sync_running %} disabled{% endif %}>Update Shopify</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync_inkthreadable"><button class="btn" type="submit"{% if sync_running %} disabled{% endif %}>Update Inkthreadable</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="relink"><button class="btn" type="submit"{% if sync_running %} disabled{% endif %}>Link supplier orders</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="suggest_mappings"><button class="btn" type="submit"{% if sync_running %} disabled{% endif %}>Suggest product mappings</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="suggest_reconciliation"><button class="btn" type="submit">Suggest bank matches</button></form>
+    </div>
+    <p class="muted small" style="margin-top:1rem">Bring in older bank history from the Finance Dashboard spreadsheet (read only, never changed):</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <label for="workbook">Finance Dashboard (.xlsx)</label>
+      <input type="file" name="workbook" id="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <div class="actions"><button class="btn" type="submit">Import spreadsheet</button></div>
+    </form>
+  </details>
 {% endblock %}

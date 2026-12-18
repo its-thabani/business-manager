@@ -15,10 +15,14 @@ from apps.core.models import TimeStampedModel
 class SyncService(models.TextChoices):
     SHOPIFY = "shopify", "Shopify"
     INKTHREADABLE = "inkthreadable", "Inkthreadable"
+    APP = "app", "Business manager"
 
 
 class SyncResource(models.TextChoices):
     PRODUCTS = "products", "Products"
+    PAYOUTS = "payouts", "Payouts"
+    ANALYTICS = "analytics", "Analytics"
+    REFRESH = "refresh", "Everything"
     ORDERS = "orders", "Orders"
     ALL = "all", "All"
 
@@ -70,3 +74,33 @@ class SyncRun(TimeStampedModel):
             resource=resource,
             status=SyncStatus.SUCCESS,
         ).first()
+
+
+class ShopAnalyticsSnapshot(TimeStampedModel):
+    """Shop traffic figures from Shopify analytics (ShopifyQL), saved on each refresh.
+
+    Stored rather than fetched per page view so the Shop page is instant and
+    still shows the last known figures if Shopify is unreachable.
+    """
+
+    key = models.CharField(max_length=60, unique=True)
+    fetched_at = models.DateTimeField(null=True, blank=True)
+    data = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.key} @ {self.fetched_at:%Y-%m-%d %H:%M}"
+
+
+class DataStamp(models.Model):
+    """A counter bumped whenever the app writes, so cached figures know to refresh."""
+
+    value = models.BigIntegerField(default=0)
+
+    @classmethod
+    def bump(cls) -> None:
+        from django.db.models import F
+
+        updated = cls.objects.filter(pk=1).update(value=F("value") + 1)
+        if not updated:
+            cls.objects.get_or_create(pk=1)

@@ -1,13 +1,19 @@
 from django.urls import path
 
-from apps.web import categories, mapping, reconciliation, simulations, views
+from apps.web import categories, mapping, pages, reconciliation, simulations, views
 
 app_name = "web"
 
 urlpatterns = [
-    path("", views.dashboard, name="dashboard"),
+    path("", pages.overview, name="overview"),
+    path("money/", views.dashboard, name="dashboard"),
+    path("money/uncategorised/", pages.uncategorised, name="uncategorised"),
+    path("payouts/", pages.payouts, name="payouts"),
+    path("pricing/", pages.pricing, name="pricing"),
+    path("shop/", pages.shop, name="shop"),
+    path("refresh/", pages.refresh_now, name="refresh"),
     path("expenses/", views.expenses, name="expenses"),
-    path("insights/", views.insights, name="insights"),
+    path("insights/", pages.insights_redirect, name="insights"),
     path("integrations/", views.integrations, name="integrations"),
     path("mapping/", mapping.mapping_list, name="mapping_list"),
     path("mapping/blanks/", mapping.blank_list, name="blank_list"),

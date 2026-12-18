@@ -124,3 +124,38 @@ def pie_slices(
     if out:
         out[-1]["end_pct"] = 100.0
     return out
+
+
+def _num(value):
+    if value is None:
+        return None
+    return round(float(value), 2)
+
+
+def chart_spec(
+    kind: str,
+    *,
+    labels: list[str] | None = None,
+    series: list[dict] | None = None,
+    rows: list[dict] | None = None,
+    fmt: str = "money",
+    reference: dict | None = None,
+    **extra,
+) -> dict:
+    """Data for ``static/web/charts.js``: plain floats and strings only.
+
+    ``series`` items are ``{"label": ..., "values": [...], "kind": "bar"|"line"}``.
+    ``rows`` (horizontal bars) are ``{"label": ..., "value": ..., "href": ...}``.
+    """
+    spec = {"type": kind, "format": fmt, **extra}
+    if labels is not None:
+        spec["labels"] = [str(label) for label in labels]
+    if series is not None:
+        spec["series"] = [
+            {**s, "label": str(s["label"]), "values": [_num(v) for v in s["values"]]} for s in series
+        ]
+    if rows is not None:
+        spec["rows"] = [{**row, "label": str(row["label"]), "value": _num(row["value"])} for row in rows]
+    if reference is not None:
+        spec["reference"] = {"label": str(reference["label"]), "value": _num(reference["value"])}
+    return spec

@@ -59,6 +59,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.web.middleware.RequireLoginMiddleware",
+    "apps.web.middleware.DataChangedMiddleware",
+    "apps.web.middleware.AutoRefreshMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -75,6 +77,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.web.context.range_query",
+                "apps.web.context.app_shell",
             ],
         },
     },
@@ -118,6 +121,11 @@ LOGOUT_REDIRECT_URL = "/accounts/login/"
 # On Render, DJANGO_DEBUG=False turns this on unless overridden.
 REQUIRE_LOGIN = env.bool("DJANGO_REQUIRE_LOGIN", default=not DEBUG)
 
+# Bring Shopify, payouts, visitors and Inkthreadable up to date in the
+# background when a page is opened and the last refresh is over 12 hours old.
+# Off locally so tests and the demo database never call the real APIs.
+AUTO_SYNC = env.bool("AUTO_SYNC", default=not DEBUG)
+
 # --------------------------------------------------------------------------
 # Internationalisation — UK business, GBP, London time
 # --------------------------------------------------------------------------
@@ -153,7 +161,7 @@ SHOPIFY = {
     "ACCESS_TOKEN": env("SHOPIFY_ACCESS_TOKEN", default=""),
     "CLIENT_ID": env("SHOPIFY_CLIENT_ID", default=""),
     "CLIENT_SECRET": env("SHOPIFY_CLIENT_SECRET", default=""),
-    "API_VERSION": env("SHOPIFY_API_VERSION", default="2025-01"),
+    "API_VERSION": env("SHOPIFY_API_VERSION", default="2026-10"),
 }
 
 INKTHREADABLE = {

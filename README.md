@@ -25,10 +25,42 @@ Stages 1 and 2 are in place. Later stages are listed in [Roadmap](#roadmap).
 | Inkthreadable integration | Client + sync. SHA1-signed requests against the official API |
 | Product / variant mapping UI | Done — `/mapping/` plus Inkthreadable blanks |
 | Product, order, group, customer, shipping, discount and refund analytics | Done |
-| Reconciliation | Done — Shopify days → Stripe/Adyen, invoices → Inkthreadable |
+| Reconciliation | Done — Shopify payouts → Monzo deposits (exact amount), invoices → Inkthreadable charges |
 | Simulations | Done — `/simulate/` (does not write the books) |
 | New-product price | Done — `/price/` (does not write the books) |
-| Insights, AI, Render | Insights and operator guide done. CSV exports instead of an in-app AI. Render next. |
+| Overview, Pricing, Payouts, Visitors | Done (Dec 2026, from Laura's feedback) — see below |
+| Background refresh | Done — Shopify, payouts, visitors and Inkthreadable every 12 h when the app is opened |
+
+### December 2026 redesign (Laura's feedback)
+
+Laura found the app useful but cluttered, hard to read, slow, and the
+"insights" too abstract; what she wanted most was pricing and margin advice and
+shop visitor data. In response:
+
+- **Overview** (`/`) — profit in one sentence, four tiles, a 12-month chart,
+  a to-do list with links to each fix, and 3–5 concrete findings. The old
+  Insights page redirects here; the old Cash page is **Cash & profit** (`/money/`).
+- **Pricing** (`/pricing/`) — every active product vs Laura's 40% markup on
+  landed cost (Shopify *Cost per item* = print + postage + VAT), real card-fee
+  rate from payouts, exact price to reach target, cost-drift and same-blank
+  price checks (`apps/analytics/margins.py`).
+- **Shopify payouts** (`/payouts/`) — payouts and their orders from the
+  Shopify Payments API, matched to Monzo by exact amount (`apps/analytics/payouts.py`).
+  Card fees are now known exactly instead of assumed.
+- **Visitors** (`/shop/`) — ShopifyQL snapshots: visits, conversion, landing
+  pages, referrers, devices, with a plain bot-traffic warning (`apps/analytics/shop.py`).
+- **Layout** — sidebar in five groups with tab strips, compact period picker,
+  one stylesheet (`static/web/app.css`) and dependency-free SVG charts with
+  tooltips and table views (`static/web/charts.js`). Tables scroll instead of
+  overflowing on phones.
+- **Speed** — order profits and monthly series are cached in memory until a
+  "data version" changes (`apps/analytics/cache.py`); pages went from ~0.5–1.5 s
+  to ~10–100 ms of server time when warm.
+- **Fixes** — seeding no longer reverts edited rules/categories; "SHOPIFY INC"
+  deposits (Sept 2026 onward) were filed as Store Hosting and are now payouts;
+  "Where the money went" excludes sales; uncategorised money in and out are
+  shown separately and can be fixed without Admin; Shopify-costed orders no
+  longer add postage and VAT on top of a landed cost; no default password.
 
 ---
 
@@ -326,7 +358,7 @@ the books.
 | Code | [https://github.com/its-thabani/business-manager](https://github.com/its-thabani/business-manager) |
 | Web host | Render — service `staylit-business-manager`, **Free** plan, Frankfurt |
 | Database | Neon Postgres — project `staylit-business-manager`, AWS `eu-west-2` (London). Not Render Postgres. |
-| Operator login | Username `laura`. First password from `OPERATOR_PASSWORD` (default `1234` only if that user was created empty). Existing passwords are never reset on deploy. |
+| Operator login | Username `laura`. A brand-new account takes its first password from `OPERATOR_PASSWORD` (no default; without it the account starts locked). Existing passwords are never reset on deploy. |
 
 The live books were copied from the original laptop SQLite file into Neon
 (`dumpdata` / `loaddata`). They are the source of truth. Local `db.sqlite3` is
@@ -351,7 +383,8 @@ Neon **direct** connection string (no `-pooler` in the hostname).
 | `DJANGO_DEBUG` | `False` |
 | `PYTHON_VERSION` | `3.13.0` |
 | `SHOPIFY_STORE` | `scctj4-i8.myshopify.com` |
-| `SHOPIFY_API_VERSION` | `2025-01` |
+| `SHOPIFY_API_VERSION` | `2026-10` (older values are raised to this; ShopifyQL needs it) |
+| `AUTO_SYNC` | `True` (background refresh every 12 h; defaults to off when DEBUG) |
 | `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` / `SHOPIFY_ACCESS_TOKEN` | From the local `.env` |
 | `INKTHREADABLE_APP_ID` | `APP-00146434` |
 | `INKTHREADABLE_SECRET_KEY` | From the local `.env` |
@@ -401,6 +434,8 @@ Each stage is built, tested and verified before the next begins.
 16. ~~Data health page~~ ✅
 17. ~~CSV downloads of tables (instead of an in-app AI)~~ ✅
 18. ~~Render deployment~~ ✅ — live on Render + Neon (see above)
+19. ~~Laura's feedback: Overview, Pricing, Payouts, Visitors, redesign, caching, auto-refresh~~ ✅
+20. Hosting: one paid host for app + database within ~£5–6/month (not started)
 
 Parked follow-ups (unlock-profit queue, tax-year pack, and what not to build)
 are in [docs/FUTURE.md](docs/FUTURE.md).

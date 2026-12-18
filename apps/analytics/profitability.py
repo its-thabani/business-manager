@@ -12,6 +12,8 @@ Costs are resolved in descending order of trustworthiness:
 2. A per-line cost override — what you know it cost.
 3. The supplier price list, as it stood on the day the order was placed.
 4. Shopify Cost per item on the variant, if one was entered. Never invented.
+   This is the full landed cost — print, postage and VAT, what Inkthreadable's
+   checkout charges — so no postage or VAT is added on top of it.
 5. Nothing, in which case the line is flagged and excluded from cost totals.
 
 Two treatments in here are specific to print-on-demand and worth stating plainly.
@@ -61,7 +63,11 @@ class Basis:
     """From the supplier price list as it stood on the order date."""
 
     SHOPIFY = "shopify"
-    """The Cost per item entered on the Shopify variant. Only used when no supplier cost exists."""
+    """The Cost per item entered on the Shopify variant. Only used when no supplier cost exists.
+
+    Entered as the full checkout cost (print + postage + VAT), so postage and
+    VAT are treated as already included when every costed line uses it.
+    """
 
     ESTIMATED = "estimated"
     """Derived from a stated assumption, not from any record of the real amount."""
@@ -75,7 +81,7 @@ class Basis:
     LABELS = {
         ACTUAL: "actual",
         PRICE_LIST: "from price list",
-        SHOPIFY: "from Shopify",
+        SHOPIFY: "Shopify cost per item (incl. postage & VAT)",
         ESTIMATED: "estimated",
         MISSING: "unknown",
         NOT_APPLICABLE: "not applicable",
@@ -481,8 +487,21 @@ def compute_order_profit(
             f"Map the variant to an Inkthreadable product to fix this."
         )
 
+    # Lines costed from Shopify's "cost per item" already include postage and
+    # VAT. Only the rest of the order should attract a VAT estimate.
+    shopify_only = not linked and result.supplier_product_cost_basis == Basis.SHOPIFY
+    shopify_portion = quantise(
+        sum(
+            (line_costs[line.pk] or ZERO for line in lines if line_bases[line.pk] == Basis.SHOPIFY),
+            ZERO,
+        )
+    ) if not linked else ZERO
+
     # --- Supplier shipping -----------------------------------------------
-    if shipping_charges:
+    if shopify_only:
+        result.supplier_shipping_cost = ZERO
+        result.supplier_shipping_cost_basis = Basis.SHOPIFY
+    elif shipping_charges:
         result.supplier_shipping_cost = quantise(sum(shipping_charges, ZERO))
         result.supplier_shipping_cost_basis = Basis.ACTUAL
     elif not any(line.requires_shipping for line in lines):
@@ -494,7 +513,7 @@ def compute_order_profit(
             "Inkthreadable order to include postage in the profit figure."
         )
 
-    _apply_supplier_tax(result, linked, assumptions)
+    _apply_supplier_tax(result, linked, assumptions, already_taxed=shopify_portion)
 
     # --- Payment fee ------------------------------------------------------
     if order.payment_fee is not None:
@@ -521,11 +540,19 @@ def _vat_on_net(net: Decimal, assumptions: dict | None = None) -> Decimal:
     return quantise(net * rate / Decimal("100"))
 
 
-def _apply_supplier_tax(result: OrderProfit, linked: list, assumptions: dict) -> None:
+def _apply_supplier_tax(
+    result: OrderProfit,
+    linked: list,
+    assumptions: dict,
+    *,
+    already_taxed: Decimal = ZERO,
+) -> None:
     """Printer VAT is a contribution cost: the business does not reclaim it.
 
     Prefer the tax line on linked invoices, then the gap between invoice total
     and net charges, then the stated VAT rate on net print plus postage.
+    ``already_taxed`` is cost taken from Shopify's cost per item, which
+    already includes VAT, so it is left out of the estimate.
     """
     tax_charges = [so.tax for so in linked if so.tax is not None]
     if tax_charges:
@@ -539,11 +566,15 @@ def _apply_supplier_tax(result: OrderProfit, linked: list, assumptions: dict) ->
             result.supplier_tax = quantise(implied)
             result.supplier_tax_basis = Basis.ACTUAL
     if result.supplier_tax is None and result.supplier_product_cost is not None:
-        net = result.supplier_product_cost + (result.supplier_shipping_cost or ZERO)
-        result.supplier_tax = _vat_on_net(net, assumptions)
-        result.supplier_tax_basis = (
-            Basis.NOT_APPLICABLE if result.supplier_tax == ZERO else Basis.ESTIMATED
-        )
+        if result.supplier_product_cost_basis == Basis.SHOPIFY and not linked:
+            result.supplier_tax = ZERO
+            result.supplier_tax_basis = Basis.SHOPIFY
+        else:
+            net = result.supplier_product_cost - already_taxed + (result.supplier_shipping_cost or ZERO)
+            result.supplier_tax = _vat_on_net(net, assumptions)
+            result.supplier_tax_basis = (
+                Basis.NOT_APPLICABLE if result.supplier_tax == ZERO else Basis.ESTIMATED
+            )
     if result.supplier_invoice_total is None and result.supplier_tax is not None:
         result.supplier_invoice_total = quantise(
             (result.supplier_product_cost or ZERO)
@@ -646,7 +677,24 @@ def compute_order_profits(
     *,
     queryset=None,
 ) -> list[OrderProfit]:
-    """Profit for many orders, loaded efficiently and costed with one resolver."""
+    """Profit for many orders, loaded efficiently and costed with one resolver.
+
+    Without a custom queryset the all-time result is cached (see
+    ``apps.analytics.cache``) and filtered to the range, so moving between
+    pages and periods does not recost every order each time. Treat the
+    returned objects as read-only: they are shared between requests.
+    """
+    if queryset is None:
+        from apps.analytics.cache import remember
+
+        everything = remember(("order_profits",), lambda: _compute_order_profits(None, None))
+        if date_range is None:
+            return list(everything)
+        return [p for p in everything if date_range.start <= p.order.placed_on <= date_range.end]
+    return _compute_order_profits(date_range, queryset)
+
+
+def _compute_order_profits(date_range: DateRange | None, queryset) -> list[OrderProfit]:
     orders = queryset if queryset is not None else Order.objects.countable()
     if date_range is not None:
         orders = orders.in_range(date_range)

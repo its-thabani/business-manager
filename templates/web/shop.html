@@ -1,0 +1,79 @@
+{% extends "web/base.html" %}
+{% load humanize %}
+
+{% block subtitle %}Who visits the shop, where they come from, and which pages they land on. From Shopify Analytics.{% endblock %}
+{% block tools %}<a class="btn" href="{{ shopify_admin }}/analytics" target="_blank" rel="noopener">Open in Shopify</a>{% endblock %}
+
+{% block content %}
+  {% if not snap.has_data %}
+    <div class="note">No visitor numbers yet. They arrive with the next update (<a href="/integrations/">Data &amp; sync</a>).</div>
+  {% else %}
+    {% if snap.errors %}<div class="note small">Some figures could not be refreshed last time: {{ snap.errors|length }} part{{ snap.errors|length|pluralize }}. Showing the last good copy.</div>{% endif %}
+
+    <section class="hero">
+      <div class="eyebrow">Visits in the last 30 days</div>
+      <div class="big">{{ snap.summary.sessions|intcomma }}{% if snap.summary.change_pct is not None %} <span class="{% if snap.summary.change_pct < 0 %}neg{% else %}pos{% endif %}" style="font-size:1.1rem;font-weight:600;letter-spacing:0">{% if snap.summary.change_pct >= 0 %}up{% else %}down{% endif %} {{ snap.summary.change_pct|floatformat:0|cut:"-" }}% on the 30 days before</span>{% endif %}</div>
+      <p>{{ snap.explanation }}</p>
+      <p class="muted small">Updated {{ snap.fetched_at|timesince }} ago.</p>
+    </section>
+
+    <div class="cards">
+      <div class="card">
+        <div class="label">Visits</div>
+        <div class="value">{{ snap.summary.sessions|intcomma }}</div>
+        <div class="period">previous 30 days: {{ snap.summary.previous_sessions|intcomma }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Added something to the basket</div>
+        <div class="value">{{ snap.summary.added_to_cart|intcomma }}</div>
+        <div class="period">visits</div>
+      </div>
+      <div class="card">
+        <div class="label">Bought</div>
+        <div class="value">{{ snap.summary.orders|intcomma }}</div>
+        <div class="period">{{ snap.summary.conversion }}% of visits · was {{ snap.summary.previous_conversion }}%</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      {% if months_chart %}
+        <figure class="chart-card" data-chart="visits-chart" aria-label="Visits per month">
+          <div class="chart-title">Visits per month</div>
+          <div class="chart-sub">Last 12 months. The current month is partial.</div>
+          <div class="chart-body"></div>
+        </figure>
+        {{ months_chart|json_script:"visits-chart" }}
+      {% endif %}
+      {% if conversion_chart %}
+        <figure class="chart-card" data-chart="conversion-chart" aria-label="Share of visits that bought, per month">
+          <div class="chart-title">Share of visits that bought</div>
+          <div class="chart-sub">A rise in visits without a rise here usually means bots or curious browsers.</div>
+          <div class="chart-body"></div>
+        </figure>
+        {{ conversion_chart|json_script:"conversion-chart" }}
+      {% endif %}
+    </div>
+
+    <figure class="chart-card" data-chart="pages-chart" aria-label="Most visited landing pages">
+      <div class="chart-title">Pages people land on first</div>
+      <div class="chart-sub">Last 30 days. Hover for how many of them bought. Product names link to their profit page.</div>
+      <div class="chart-body"></div>
+    </figure>
+    {{ pages_chart|json_script:"pages-chart" }}
+
+    <div class="grid-2">
+      <figure class="chart-card" data-chart="sources-chart" aria-label="Where visitors came from">
+        <div class="chart-title">Where visitors came from</div>
+        <div class="chart-body"></div>
+      </figure>
+      {{ sources_chart|json_script:"sources-chart" }}
+      <figure class="chart-card" data-chart="devices-chart" aria-label="Visitors by device">
+        <div class="chart-title">Phone or computer</div>
+        <div class="chart-body"></div>
+      </figure>
+      {{ devices_chart|json_script:"devices-chart" }}
+    </div>
+  {% endif %}
+
+  <p class="muted small">Customers and what they bought are on <a href="/customers/">Customers</a>. Shopify's own reports: <a href="{{ shopify_admin }}/analytics" target="_blank" rel="noopener">Analytics</a> · <a href="{{ shopify_admin }}/customers" target="_blank" rel="noopener">Customers</a>.</p>
+{% endblock %}

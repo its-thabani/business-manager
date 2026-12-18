@@ -40,6 +40,18 @@ from apps.integrations.base import (
 logger = logging.getLogger(__name__)
 
 COST_SAFETY_FLOOR = 200
+
+# Shopify supports each API version for about a year, then silently answers
+# with the oldest supported one. Never ask for anything older than this, even
+# if an old SHOPIFY_API_VERSION is still set on the host. 2026-10 is also the
+# first version tested with ShopifyQL analytics and payouts.
+MIN_API_VERSION = "2026-10"
+
+
+def effective_api_version(configured: str | None) -> str:
+    """The configured version, or the minimum if that is older (YYYY-MM sorts as text)."""
+    value = (configured or "").strip()
+    return value if value and value >= MIN_API_VERSION else MIN_API_VERSION
 TOKEN_REFRESH_SKEW_SECONDS = 60
 
 
@@ -75,7 +87,7 @@ class ShopifyClient(ApiClient):
         self._static_token = (access_token if access_token is not None else config["ACCESS_TOKEN"]).strip()
         self.client_id = (client_id if client_id is not None else config.get("CLIENT_ID") or "").strip()
         self.client_secret = (client_secret if client_secret is not None else config.get("CLIENT_SECRET") or "").strip()
-        self.api_version = (api_version or config["API_VERSION"]).strip()
+        self.api_version = effective_api_version(api_version or config["API_VERSION"])
         self.access_token = self._static_token
         self.granted_scopes = ""
         super().__init__(f"https://{self.store}/admin/api/{self.api_version}/", **kwargs)

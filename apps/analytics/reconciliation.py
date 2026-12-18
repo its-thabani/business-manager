@@ -35,7 +35,9 @@ SHOPIFY_LAG_MIN = -2
 SHOPIFY_LAG_MAX = 10
 SUPPLIER_WINDOW_DAYS = 14
 
-PAYOUT_COUNTERPARTIES = ("stripe", "adyen")
+# Shopify Payments deposits said "Stripe Payments UK" until Aug 2026 and
+# "SHOPIFY INC" after. Only money *in* counts; the subscription is money out.
+PAYOUT_COUNTERPARTIES = ("stripe", "adyen", "shopify")
 SUPPLIER_COUNTERPARTIES = ("inkthreadable", "hyper merch")
 PAYOUT_CATEGORY_NAMES = {"shopify payout"}
 

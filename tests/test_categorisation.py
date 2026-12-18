@@ -239,3 +239,87 @@ class TestLocksAndReruns:
         rule = CategoryRule.objects.get(pattern="INKTHREADABLE", category__name="Apparel")
         assert rule.match_count == 2
         assert rule.last_matched_at is not None
+
+
+class TestSeedingRespectsEdits:
+    """Deploys and Data health used to reset built-in rules and categories."""
+
+    def test_an_edited_builtin_rule_survives_reseeding(self, seeded):
+        from apps.finance.models import Category, CategoryRule
+        from apps.finance.seed import seed_all
+
+        rule = CategoryRule.objects.get(pattern="Google", amount_condition="ANY")
+        rule.category = Category.objects.get(name="Software")
+        rule.is_active = False
+        rule.priority = 5
+        rule.save()
+
+        seed_all()
+
+        rule.refresh_from_db()
+        assert rule.category.name == "Software"
+        assert rule.is_active is False
+        assert rule.priority == 5
+
+    def test_a_deleted_builtin_rule_is_not_recreated(self, seeded):
+        from apps.finance.models import CategoryRule
+        from apps.finance.seed import seed_all
+
+        CategoryRule.objects.filter(pattern="Zim Travel").delete()
+        seed_all()
+        assert not CategoryRule.objects.filter(pattern="Zim Travel").exists()
+
+    def test_an_edited_builtin_category_survives_reseeding(self, seeded):
+        from apps.finance.models import Category
+        from apps.finance.seed import seed_all
+
+        Category.objects.filter(name="Marketing").update(colour="#000000", description="Mine")
+        seed_all()
+        category = Category.objects.get(name="Marketing")
+        assert (category.colour, category.description) == ("#000000", "Mine")
+
+    def test_an_existing_database_is_adopted_without_changes(self, db):
+        """Production already has every default; the first new deploy edits none of them."""
+        from apps.finance.models import CategoryRule, SeededDefault
+        from apps.finance.seed import seed_all
+
+        seed_all()
+        SeededDefault.objects.all().delete()  # as if seeded by the old code
+        CategoryRule.objects.filter(pattern="LATER").update(is_active=False)
+        result = seed_all()
+        assert result.rules_created == 0
+        assert CategoryRule.objects.get(pattern="LATER").is_active is False
+
+    def test_data_health_page_does_not_reseed(self, seeded, client):
+        from apps.finance.models import CategoryRule
+
+        CategoryRule.objects.filter(pattern="CANVA").update(is_active=False)
+        client.get("/integrations/")
+        assert CategoryRule.objects.get(pattern="CANVA").is_active is False
+
+
+class TestShopifyPaymentsDeposits:
+    def test_shopify_inc_deposit_is_a_payout_not_hosting(self, seeded, make_txn):
+        from apps.finance.categorisation import categorise
+
+        deposit = make_txn("38.93", counterparty="SHOPIFY INC", description="SHOPIFY /PAYER ACC")
+        subscription = make_txn("-25.00", counterparty="Shopify", description="SHOPIFY* 182736455")
+        categorise()
+        deposit.refresh_from_db()
+        subscription.refresh_from_db()
+        assert deposit.category.name == "Shopify Payout"
+        assert subscription.category.name == "Store Hosting"
+
+    def test_pot_transfers_are_excluded(self, seeded, make_txn):
+        from apps.finance.categorisation import categorise
+
+        pot = make_txn("300.00", counterparty="Ad Spend  Pot")
+        categorise()
+        pot.refresh_from_db()
+        assert pot.category.name == "EXCLUDE"
+
+    def test_shopify_inc_deposit_counts_as_a_payout_for_reconciliation(self, seeded, make_txn):
+        from apps.analytics.reconciliation import is_payout
+
+        assert is_payout(make_txn("38.93", counterparty="SHOPIFY INC"))
+        assert not is_payout(make_txn("-25.00", counterparty="Shopify"))

@@ -1,0 +1,5 @@
+{% if items %}
+<nav class="tabs" aria-label="Section">
+  {% for item in items %}<a class="{% if item.on %}on{% endif %}" href="{{ item.url }}"{% if item.on %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+</nav>
+{% endif %}

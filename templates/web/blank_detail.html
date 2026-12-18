@@ -16,7 +16,7 @@
 
   {% if products %}
     <h2>Assigned shop products</h2>
-    <table>
+    <div class="table-wrap"><table>
       <tbody>
         {% for product in products %}
           <tr>
@@ -25,11 +25,11 @@
           </tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   {% endif %}
 
   <h2>Supplier variants</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th>Colour</th>
@@ -52,5 +52,5 @@
         <tr><td colspan="5" class="muted">No variants on this blank yet.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

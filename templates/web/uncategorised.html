@@ -1,0 +1,19 @@
+{% extends "web/base.html" %}
+{% load humanize %}
+
+{% block subtitle %}Bank rows the rules couldn't place. They are left out of profit until you choose a category.{% endblock %}
+
+{% block content %}
+  {% if not rows_in and not rows_out %}
+    <div class="oknote">Every bank row has a category.</div>
+  {% endif %}
+  {% if rows_in %}
+    <h2>Money in ({{ rows_in|length }} · £{{ split.in_total|floatformat:2|intcomma }})</h2>
+    {% include "web/_uncategorised_rows.html" with rows=rows_in %}
+  {% endif %}
+  {% if rows_out %}
+    <h2>Money out ({{ rows_out|length }} · £{{ split.out_total|floatformat:2|intcomma }})</h2>
+    {% include "web/_uncategorised_rows.html" with rows=rows_out %}
+  {% endif %}
+  <p class="muted small">Your choice sticks: rules never change a row you categorised by hand. To file similar rows automatically next time, add a rule on <a href="/categories/">Categories</a>.</p>
+{% endblock %}

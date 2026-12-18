@@ -75,7 +75,7 @@
     </p>
     {% if quote_note %}<div class="note">{{ quote_note }}</div>{% endif %}
     <h2>Price range</h2>
-    <table>
+    <div class="table-wrap"><table>
       <thead>
         <tr>
           <th>Markup</th>
@@ -96,6 +96,6 @@
           </tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   {% endif %}
 {% endblock %}

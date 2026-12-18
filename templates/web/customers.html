@@ -80,7 +80,7 @@
   </div>
 
   <h2>Buyers in this period</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if sort == 'name' %}on{% endif %}" href="?{{ range_query }}&amp;sort=name{% if mix != 'all' %}&amp;mix={{ mix }}{% endif %}{% if not hide_free %}&amp;hide_free=0{% endif %}">Customer</a></th>
@@ -110,5 +110,5 @@
         <tr><td colspan="6" class="muted">No identified buyers in this period.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

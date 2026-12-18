@@ -24,7 +24,10 @@ Shipped: category dropdown on each Expenses row (locks as a manual choice).
 **Apply rules** updates spreadsheet labels when a rule matches; hand-set
 categories stay locked.
 
-### “Unlock profit” / uncategorised queue
+### ~~“Unlock profit” / uncategorised queue~~
+
+Mostly shipped (Dec 2026): the Overview **To do** list and **Needs a category**
+page. Still open: listing unlinked Inkthreadable jobs there too.
 
 One worklist instead of hunting across pages:
 
@@ -35,7 +38,10 @@ One worklist instead of hunting across pages:
 Insights already hints at withheld profit. This would turn it into “do these
 five things and the numbers complete.”
 
-### Cost-changed warning
+### ~~Cost-changed warning~~
+
+Shipped on **Pricing** (Dec 2026): flags products where recent single-item
+Inkthreadable invoices cost more than Shopify's Cost per item.
 
 When a newer Inkthreadable price exists than the mapped / stored cost, flag
 the variant. Simulate can model a rise; this would say it already happened.
@@ -68,7 +74,10 @@ would save clicks. Mapping still lists archived products that sold, so a cost
 can be mapped. Products hides archived listings by default. Never-sold drafts
 stay off Mapping unless you ask.
 
-### Manual cash match
+### ~~Manual cash match~~
+
+Shipped for Shopify payouts (pick the deposit on **Shopify payouts**). Still
+open for Inkthreadable charges that cover several invoices.
 
 Unmatched sales days / payouts / Ink charges are wait-lists. A person picking
 “this payout is those three days” is the missing control.
@@ -93,7 +102,12 @@ packaging.
 Profit, top expenses, uncategorised count, cash gap. Means she does not have
 to remember a sleeping Render tab.
 
-### Scheduled Shopify + Inkthreadable pull
+### ~~Scheduled Shopify + Inkthreadable pull~~
+
+Shipped (Dec 2026) as a background refresh started by the first page view
+after 12 hours (`AUTO_SYNC`). On a sleeping free host it only runs when
+someone opens the app; a paid always-on host or a cron ping would make it
+truly scheduled.
 
 Data health buttons work. A weekly job (and/or a cheap keep-alive so Render
 does not sleep) is the real monthly-ritual win.

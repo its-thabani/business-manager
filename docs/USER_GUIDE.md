@@ -1,15 +1,14 @@
 # StayLit Apparel — how to use this app
 
-This is the private business manager for StayLit Apparel. It replaces copying bank files into the old Finance Dashboard spreadsheet.
+This is the private business manager for StayLit Apparel. It answers three questions:
 
-There are two halves. They are related, but they are **not the same number**.
+1. **Have I made money?** (Overview, Cash & profit)
+2. **Are my prices right?** (Pricing)
+3. **What is the shop doing?** (Visitors, Orders, Customers)
 
-- **Finance** — what actually moved in Monzo (Cash, Expenses, Reconciliation, Categories, Data health).
-- **Insights** — what Shopify sold and what Inkthreadable charged (products, orders, shipping, and the rest).
+Profit always comes from **Monzo**: what actually came in and went out. Shopify and Inkthreadable explain where it came from. A sale is booked when the customer orders; the money lands in Monzo a few days later, minus card fees. So Shopify sales and bank money never match pound-for-pound.
 
-A sale is booked on the day the customer orders. The money lands in Monzo days later, after card fees. Use **Reconciliation** to join them up. Do not expect Cash and Orders to match pound-for-pound.
-
-The **i** button (top right) opens this guide.
+The menu on the left (**Menu** on a phone) has five groups: **Overview**, **Money**, **Products**, **Shop** and **Settings**. **Help** opens this guide.
 
 ---
 
@@ -17,244 +16,114 @@ The **i** button (top right) opens this guide.
 
 Open [https://staylit-business-manager.onrender.com](https://staylit-business-manager.onrender.com).
 
-The first click after a quiet spell can take a minute. The free host goes to sleep; that is normal, not a broken login.
+The first click after a quiet spell can take up to a minute while the free host wakes up. After that, pages are quick.
 
 - **Username:** `laura`
-- **First password:** `1234`
+- **Password:** the one you set. Forgotten it? Ask Thabani to reset it in Admin.
 
-Change that password the first time you are in: **Change password** (top right). You can also change it in **Admin → Users → laura**. The new password needs letters in it — a number-only password will be refused.
-
-- **Log out** ends the session.
-- **Admin** is the technical back office (individual bank rows, users). Day to day you should not need it.
-
-This is a private site. Do not share the login.
+**Change password** is at the bottom of the menu. A number-only password is refused. **Log out** is next to it. **Admin** is the technical back office; you should not need it day to day.
 
 ---
 
-## Dates (almost every page)
+## Keeping it up to date
 
-Most pages have period pills plus **From / To**.
+**Shopify and Inkthreadable update themselves.** When you open the app and the last update is more than 12 hours old, it fetches new orders, products, payouts, visitor numbers and print jobs in the background. A blue bar says so while it runs; reload after a minute or two. **Update now** on the Overview does the same thing straight away.
 
-| Pill | Meaning |
-| --- | --- |
-| Today | Calendar today (London) |
-| Last 7 / 30 / 90 days | Rolling windows |
-| This month / Last month | Calendar months |
-| This quarter | Current quarter |
-| Year to date | 1 January through today |
-| Last calendar year | The previous full year |
-| Last 12 months | Rolling year |
-| All time | Everything in the books |
+**Monzo is the one manual step.** Monzo can't be connected on this plan, so every few weeks:
 
-Type two dates and **Apply dates** for any other range.
+1. In the Monzo app, export a CSV of your business account (the whole thing is fine).
+2. Open **Settings → Data & sync** and upload it under **Bank (Monzo)**.
 
-- **Cash** compares to the **same dates last year** (how the old dashboard worked).
-- **Product** pages also show **vs previous** — the same length of time immediately before the window you picked.
-
-Shopify launched on **16 July 2025** (order `#1001`). Bank rows before that are from the Wix era. They still belong on Cash and Expenses. They will not match Shopify payouts, and that is expected.
+Rows already in the app are skipped. Categories you set by hand are kept. The Overview reminds you when the bank figures are more than 10 days behind.
 
 ---
 
-## Download tables
+## Each month (about 10 minutes)
 
-Every list page has **Download this table (CSV)**. Open it in Excel or Numbers, keep it as a record, or paste it into another tool if you want a written summary.
+1. Upload the latest Monzo CSV on **Settings → Data & sync**.
+2. Open **Overview** and work through **To do**.
+3. Glance at **Pricing → Needs a look** after changing prices or blanks.
+4. Download any table you want to keep (**Download this table (CSV)** on most pages).
 
-The numbers in the file are the same numbers on the page. A chat tool cannot invent a profit this app refused to show.
+Shopify, payouts, visitors and Inkthreadable update by themselves.
+
+---
+
+## Dates
+
+Most pages have a period drop-down (Year to date, Last 30 days, Last month, All time, and so on). For any other range, press **Pick dates**, choose From and To, then **Apply dates**.
+
+Cash & profit and the Overview compare with the **same dates last year**. Product pages compare with the period just before.
+
+Shopify started on **16 July 2025** (order #1001). Bank rows before that are from the Wix shop. They count on Cash & profit but have no Shopify payout.
 
 ---
 
-## Finance
+## Overview
 
-### Cash
+**What it is for:** the first page. Did I make money, what needs doing, and what's worth knowing.
 
-**What it is for:** “Is the business making money from the bank?” This is the closest replacement for the old dashboard totals.
-
-**What you see**
-
-- Cards for **Revenue**, **Expenses**, **Profit**, and how many bank rows sit in the period.
-- A line chart of profit and revenue over time.
-- Monthly columns (revenue / expenses / profit).
-- “Where the money went” — the largest categories.
-- A full profit-and-loss table: contribution → operating → net.
-- Every **reportable** category with a total and share.
-
-**What you can do**
-
-- Change the dates.
-- Toggle **Profit / expenses excluding salary & tithe** (the spreadsheet default) vs **Include salary & tithe**.
-- Sort the category table by name, treatment, count, total or share.
-- Download the P&L and category table.
-
-**What it can tell you**
-
-- Cash profit this month / year, and vs the same dates last year.
-- Whether spend is printer cost, postage, fees, software, or drawings.
-- Whether uncategorised rows are quietly left out of the figures (yellow note).
-
-Revenue, expenses and profit on this page **always come from Monzo**, even if Shopify is stale.
-
-Transfers and anything marked excluded do not appear here. They are outside the books.
-
-A dash (**—**) means the figure cannot be stated. The app will not pretend a missing cost is £0.
-
-Money paid to a personal account and then transferred in (for example a t-shirt paid to Laura) should be **Direct Sales Income**, not Salary. Salary credits are not treated as sales.
+- **Profit**, big: money in from sales minus money out on running the shop, before your salary and tithe, from Monzo. The sentence underneath says how much came in and went out, and how it compares with last year. Profit after salary and tithe is in the small print.
+- **Shopify sales**, **kept from those sales** (after printing, postage and card fees), **shop visits** and **how many products are priced at your markup**. Each tile opens its page.
+- **Last 12 months**: blue bars are money in, orange bars are money out, and the green line is profit. Hover for figures, or press **Show as table**. A month the bank hasn't reached yet (no Monzo upload) is left blank, not shown as £0.
+- **To do**: only things that need you, such as an old bank upload, rows with no category, a payout not found in the bank, products priced below your markup, or costs in Shopify that look out of date. Each has a button to the fix. When nothing needs doing it says **All caught up**.
+- **Worth knowing**: three to five plain findings with numbers: best seller and what you kept on each, what free orders cost, card fees, visitors, and what pricing to your markup would have earned.
 
 ---
+
+## Money
+
+### Cash & profit
+
+**What it is for:** the full bank picture (the old Finance Dashboard).
+
+- **Money in**, **Money out**, **Profit** and **Card fees**. Profit also says how many pence of every £1 you keep.
+- **Before / After salary & tithe** switches whether your drawings count.
+- **Month by month** chart (money in, money out, profit line).
+- **Where the money went**: spending only, biggest first. Sales are not in this chart.
+- **Profit and loss** table, and **Every category** (press to open).
+- A yellow note if some rows have no category, showing money in and money out separately, with a link to fix them.
+
+Card fees show £0 in the P&L because Shopify takes them before the money reaches Monzo. The **Card fees** tile shows the real figure from Shopify payouts.
 
 ### Expenses
 
-**What it is for:** the old Expense Summary — every true outgoing in a period, not just the P&L total.
+Every true outgoing in a period, by category and row. **Override** a row's category if a rule got it wrong; that choice sticks. The **Needs a category** tab lists every bank row with no category, money **in** as well as out, with a drop-down to choose one. No Admin needed.
 
-**What you see**
+### Shopify payouts
 
-- **True expenses** — money that left the account and counts as a cost.
-- **Customer refunds** as a separate card (they reduce sales; they are not added to expenses).
-- Uncategorised outgoings (shown so you can label them; not in the total).
-- A bar chart and table of spend by category.
-- A row for every reportable outgoing (date, who, category, amount).
+**What it is for:** each payment Shopify sent to Monzo, exactly as Shopify reports it: card sales, refunds, the fee Shopify kept, the amount paid out, and which orders were in it.
 
-**What you can do**
+- Each payout is matched to the Monzo deposit of **exactly the same amount** from a day before to five days after Shopify issued it. A tick and date in **In Monzo** means it was found.
+- **Not found in the bank** lists payouts with no matching deposit. If you can see it in Monzo under a different amount or date, pick it from the drop-down and press **Link**. Your choice is never changed automatically.
+- **Not in Monzo yet** totals payouts made after your latest bank upload. They match once you upload the next CSV.
+- A negative payout means Shopify took money back for refunds.
 
-- Pick any dates.
-- **All true expenses** includes salary and tithe (they did leave the account).
-- **Hide salary & tithe** for operating spend only.
-- Sort the outgoing list by date, name, category or amount.
-- **Override** a row’s category when a rule got it wrong. That lock is not undone by Apply rules.
-- Customer refunds stay in the outgoing list (they reduce sales; they are not added to true expenses).
-- Download every outgoing row.
+### Printer bills
 
-**What it can tell you**
-
-- Exactly where cash went in a month.
-- Whether Inkthreadable, Shopify hosting, or software is the large line.
-- Which individual payments made up a category.
-
-Transfers and excluded rows are not listed.
+Every Inkthreadable charge in Monzo, matched to the invoice it paid. **Suggested matches** (same amount, a few days apart) wait for **Confirm** or **Confirm all**. **Charges with no invoice** are usually several jobs paid in one charge. They are already counted as costs, so there's nothing to do unless one looks wrong.
 
 ---
 
-### Reconciliation
+## Products
 
-**What it is for:** joining shop activity to bank cash. Shopify sales and Monzo deposits are different clocks.
+### Pricing
 
-**What you see**
+**What it is for:** “Are my prices right, and what should I change?”
 
-- Shopify net sales vs **expected cash after card fees** vs Stripe/Adyen received, and the **cash gap**.
-- Inkthreadable leaving the bank vs supplier invoices vs estimated fulfilment.
-- Suggested matches you can confirm or clear.
-- Unmatched sales days, payouts, and Inkthreadable charges — wait-lists, not a second matching exercise.
+Each active product is checked against your rule: **landed cost + 40% markup**.
 
-**What you can do**
+- **Cost** is the *Cost per item* you enter in Shopify: the full checkout cost, including print, postage and VAT. If it is blank, the app uses Inkthreadable's price list plus typical postage plus VAT, and says “price list”.
+- **You keep** is price − cost − card fee. The card fee rate is what Shopify actually took over the last year (about 2.7%).
+- **Markup** is (price − cost) ÷ cost, the way you price.
+- **Status**: *On target*, *Below target*, *Too low*, *Losing money* or *No cost*.
+- **What to do** gives the exact price that would reach your markup (ending .99), how much more each sale would make, and roughly what that would have added over the last year. It also warns when Inkthreadable has recently charged more than the Shopify cost, or when a product is cheaper than most others on the same blank.
 
-- Pick dates (Wix-era bank before 16 Jul 2025 will not match Shopify — that is noted).
-- **Confirm** a suggested Shopify-day → Stripe/Adyen match.
-- **Confirm** an Inkthreadable invoice → bank charge.
-- **Clear** a suggestion that is wrong.
-- Run **Suggest bank matches** from Data health first if the suggested list is empty.
+The chart shows markup on your best sellers, with your target as a dashed line. Filters: **Sold in the last 12 months**, **Needs a look**, **All active**. **Same blank, different prices** lists blanks you sell at several prices. That can be right (embroidery, back prints), but it's worth a glance.
 
-Confirmed links are **not** overwritten the next time suggestions run.
+The postage customers pay at checkout is extra and not counted, because your cost already includes the printer's postage.
 
-**How the numbers work**
-
-- **Expected after fees** = Shopify net sales (after discounts and refunds; checkout tax is kept in sales) minus **card processing** (Stripe / Shopify Payments). It is **not** the Shopify monthly subscription (that is Store Hosting on Expenses).
-- **Cash gap** = expected cash minus Stripe/Adyen that actually landed in the dates you picked. A positive gap means sales are waiting to be paid out (usually a few days). It is not a missing expense.
-- Unmatched rows stay unmatched until amount and date line up. There is no button to force a match. Leave them; a later payout often takes a sales day.
-- Money **in** from Inkthreadable is a printer credit. Categorise it as **Supplier refund** on Expenses (reduces printer cost). It is not a sale, and it is not listed as an unmatched charge.
-
-**What it can tell you**
-
-- Whether this month’s sales have actually landed.
-- Whether the printer has been paid in line with invoices.
-- Which deposits or charges still need a person — or just time.
-
----
-
-### Categories
-
-**What it is for:** teaching the app what a Monzo row *means*, so Cash and Expenses stay correct.
-
-**What you see**
-
-- The list of rules (pattern, what they look at, which category they assign, priority).
-- A form to add a rule.
-- A count of rows that still have no category.
-
-**What you can do**
-
-- Add a rule: pattern (for example `INKTHREADABLE`), match type, which text to look at, money in / money out / either, category, priority, optional name.
-- Click a rule to edit it.
-- **Apply rules** — assigns matching categories. It never overwrites a category you set by hand on Expenses. Spreadsheet labels such as Expenditure **are** updated when a new rule matches (for example HMRC → Tax).
-
-**How rules work**
-
-- Lowest **priority** number is tried first. The first match wins.
-- Matching ignores case and extra spaces.
-- **Direction** matters: Shopify payouts and the Shopify subscription both say “SHOPIFY”. Money in vs money out is what separates revenue from hosting.
-- Money **in** from Inkthreadable is a **Supplier refund** (cost of goods), not Income. Income would inflate sales. Apply rules after adding the rule.
-
-To put one row in a category by hand (and lock it): **Override** on **Expenses**.
-
----
-
-### Data health
-
-**What it is for:** keeping the books current. This is the only page you need for monthly updates. You do not need a computer terminal.
-
-**What you can do**
-
-| Action | What it does |
-| --- | --- |
-| **Import bank CSV** | Upload a Monzo export. Overlapping months are fine. Rows already held are left alone, including categories you set by hand. |
-| **Import spreadsheet** | Read the Finance Dashboard `.xlsx` once for older history. The file is never overwritten. |
-| **Update Shopify** | Pull products and orders. Usually a few minutes. |
-| **Update Inkthreadable** | Pull printer jobs you placed (items, net product, postage, VAT). |
-| **Link supplier orders** | Attach those jobs to Shopify orders using the saved refs. Also rebuilds Blanks from those invoices (AT002 / AWDis 180). Leave the page open; it refreshes until it finishes. Does not call the API. Wix / Etsy / website jobs stay unmatched. Product profit uses the linked invoice when there is one. |
-| **Suggest product mappings** | Guess Shopify → blank matches. Confirmed mappings are left alone. |
-| **Suggest bank matches** | Suggest Stripe and Inkthreadable links. Confirmed links are left alone. |
-
-While Shopify or Inkthreadable is running, the page refreshes every 15 seconds and the Update buttons stay disabled. Leave the tab open.
-
-The table at the bottom shows last update time and record counts. Yellow notes need a person.
-
-The live site already has history loaded. Do not run a “first time” sync just to set up. Use these buttons for **new** months and **new** orders.
-
----
-
-## Insights
-
-### Insights
-
-**What it is for:** a numbered briefing from figures the rest of the app already calculated. Nothing here is a forecast.
-
-**What you see**
-
-Typical lines (only those the data can support for the dates you picked):
-
-- Cash profit from Monzo (not Shopify).
-- Shopify sales vs bank cash (different clocks).
-- Paid orders vs free downloads.
-- Postage charged vs printer postage.
-- Discounts given away.
-- Refunds in the period.
-- Best seller and concentration in a few products.
-- Whether shop profit is incomplete, and an estimate from the lines that have a cost.
-- Stripe in vs Inkthreadable out.
-- Repeat buyers.
-- How many Shopify days are matched to Stripe.
-- Which garment group is carrying sales.
-- Products that lost money after costs.
-- Card fees.
-- Destination country.
-
-**What you can do**
-
-- Change the dates; the list is rebuilt.
-- Follow the “Open …” link under a finding.
-- Download the list as CSV.
-
-There is no overnight job and no extra refresh button. After you import a bank file or update the shop, open this page again.
-
----
+The other two tabs are **Price a new product** (for a garment that hasn't sold yet) and **What if…** (replays real orders with a different price or cost).
 
 ### Products
 
@@ -284,7 +153,7 @@ A **red / negative** profit is usually a refund or exchange: the customer was pa
 
 Profit uses **VAT-inclusive** printer prices (what Inkthreadable charged, including VAT, because it is not claimed back) and **keeps** VAT the customer paid at checkout in sales. Double-sided and neck-label extras are included only when that job’s invoice (or mapped SKU) includes them. If a linked invoice has no VAT line, 20% is estimated on net print plus postage.
 
-To replace an approximation with a real total: map the variant on **Mapping**, run **Link supplier orders** on Data health, or enter **Cost per item** on the Shopify variant.
+To replace an approximation with a real total: map the variant on **Product mapping**, run **Link supplier orders** on Data & sync, or enter **Cost per item** on the Shopify variant.
 
 ---
 
@@ -325,7 +194,24 @@ To replace an approximation with a real total: map the variant on **Mapping**, r
 
 - Which garment family is carrying the shop.
 - A rough tee vs hoodie margin before every mapping is finished (labelled estimate).
-- Where to add a cost so the estimate becomes a real total (Mapping, Data health, or Shopify Cost per item).
+- Where to add a cost so the estimate becomes a real total (Mapping, Data & sync, or Shopify Cost per item).
+
+---
+
+## Shop
+
+### Visitors
+
+**What it is for:** who comes to the shop and whether they buy. These are Shopify Analytics' own figures, updated twice a day.
+
+- **Visits in the last 30 days** compared with the 30 days before, and how many bought.
+- **Visits per month** and **share of visits that bought** over the last year.
+- **Pages people land on first.** Product names link to that product's profit page.
+- **Where visitors came from** (search, social, typed in) and **phone or computer**.
+
+If visits jump but buyers don't, the page says so. That pattern (mostly computers, typed-in address, almost nobody buying) is usually bots, not people. Phone visitors are the better guide to real interest.
+
+**Open in Shopify** goes to Shopify's Analytics for anything deeper.
 
 ---
 
@@ -355,6 +241,8 @@ Guests with no email stay **unidentified** and are left out of rates rather than
 ---
 
 ### Orders
+
+Discounts, Refunds and Shipping are tabs at the top of Orders.
 
 **What it is for:** every countable Shopify order, with profit when costs are known.
 
@@ -446,7 +334,7 @@ Cost is **—** until the fulfilment is linked. A −£ postage result means you
 
 ---
 
-### Simulate
+### Pricing → What if…
 
 **What it is for:** “what if I change the price / blank cost / postage / discount?” It does **not** write the books. It replays **actual orders** in the period you picked.
 
@@ -476,7 +364,7 @@ Leave every box blank except the one change you care about.
 - How much volume you would need to break even on a postage change.
 - Bookmark the URL to keep a scenario. Nothing is saved into the books.
 
-### Price
+### Pricing → Price a new product
 
 **What it is for:** a garment that has not sold yet, such as a jacket. It does not use past orders and it does not write the books.
 
@@ -495,7 +383,9 @@ Leave every box blank except the one change you care about.
 
 ---
 
-### Mapping
+## Settings
+
+### Product mapping
 
 **What it is for:** telling the app which Shopify product is printed on which Inkthreadable garment (the “blank”), so profit can be calculated when there is no linked fulfilment — and as a fallback when there is.
 
@@ -511,8 +401,8 @@ That garment is Inkthreadable code **AT002**: [The AWDis 180 T-shirt](https://ww
 
 To get it in:
 
-1. **Data health** → **Link supplier orders**. Leave the page open until it finishes. That rebuilds blanks from stored invoices. You should then see **The AWDis 180 T-shirt** / **AT002** on Blanks.
-2. **Data health** → **Suggest product mappings** (or the same button on Mapping). Confirmed maps stay put.
+1. **Data & sync** → **Link supplier orders**. Leave the page open until it finishes. That rebuilds blanks from stored invoices. You should then see **The AWDis 180 T-shirt** / **AT002** on Blanks.
+2. **Data & sync** → **Suggest product mappings** (or the same button on Mapping). Confirmed maps stay put.
 3. Open **Mapping**, filter **Needs review**, and confirm the tees that now say AT002.
 
 Do not map those tees onto a hoodie or a Stanley/Stella Rocker just because that blank is in the list. If AT002 is still missing after step 1, add it on Blanks (name `The AWDis 180 T-shirt`, code `AT002`, brand `AWDis`), assign it on a product, then **Create missing variants** with the unit cost from an Inkthreadable invoice (not a guess).
@@ -539,7 +429,7 @@ Do not map those tees onto a hoodie or a Stanley/Stella Rocker just because that
 
 ---
 
-### Blanks
+### Product mapping → Blanks
 
 **What it is for:** the Inkthreadable garments this shop has been charged for, grouped by product code (AT002, JH001, STTU758, …). There is no public catalogue API.
 
@@ -553,7 +443,7 @@ Do not map those tees onto a hoodie or a Stanley/Stella Rocker just because that
 - Search by name or code (try `AT002` or `180`).
 - Open a blank to see variants, historic unit costs, and which shop products use it.
 - Add a blank that has never been invoiced, then assign it on Mapping and set a unit cost.
-- Rebuild from invoices via Data health → Link supplier orders.
+- Rebuild from invoices via Data & sync → Link supplier orders.
 
 **What it can tell you**
 
@@ -562,38 +452,19 @@ Do not map those tees onto a hoodie or a Stanley/Stella Rocker just because that
 
 ---
 
-## Header extras
+### Data & sync
 
-| Control | What it does |
-| --- | --- |
-| **i** | This guide |
-| **Change password** | Set a new login (needs letters) |
-| **Admin** | Technical lists: bank rows, users, imports |
-| **Log out** | End the session |
+- **Update everything** runs every step in order: Shopify, payouts, visitors, Inkthreadable, linking print jobs to orders, mapping suggestions, bank-match suggestions and payout matching. Each step is listed with a tick or the reason it failed. One failing step does not stop the others.
+- **Bank (Monzo)**: upload the CSV export.
+- **Data sources** shows when each source last updated.
+- **Advanced** runs one step at a time, and imports the old Finance Dashboard spreadsheet (read only). You should rarely need it.
 
-In Admin you can open one Monzo row and set its category by hand (tick **category locked**). Use that for one-off corrections such as a personal-account t-shirt transfer that must be **Direct Sales Income**.
+### Categories
 
----
+Rules that file Monzo rows into categories. The lowest priority number is tried first and the first match wins. **Apply rules** never changes a row you categorised by hand, and edits you make to rules are kept. Two rules were added in December 2026:
 
-## Each month
-
-1. Export the latest Monzo CSV and upload it on **Data health**.
-2. **Update Shopify**, then **Update Inkthreadable**, then **Link supplier orders** (rebuilds blanks such as AT002). Leave Data health open while an update runs.
-3. **Suggest product mappings**, then confirm new rows on **Mapping** and **Reconciliation**.
-4. Read **Cash**, **Expenses** and **Insights**.
-5. Download any table you want to keep.
-
----
-
-## First-time setup (only if Cash is empty)
-
-The hosted copy already has history. If you ever stand up a blank database:
-
-1. Import bank CSV (or the Finance Dashboard `.xlsx` once).
-2. Update Shopify, then Inkthreadable.
-3. Link supplier orders.
-4. Suggest mappings; mark digital downloads.
-5. Suggest bank matches; confirm what you agree with.
+- Money **in** from “SHOPIFY INC” is a **Shopify Payout**. Since September 2026 Shopify Payments deposits arrive under that name instead of Stripe. They had been filed as Store Hosting.
+- Monzo **pot** transfers (for example “Ad Spend Pot”) are your own money moving, so they are excluded.
 
 ---
 
@@ -602,21 +473,22 @@ The hosted copy already has history. If you ever stand up a blank database:
 | You see | It means |
 | --- | --- |
 | **—** | The app does not have enough to state a number. Not zero. |
-| **actual** | Taken from Inkthreadable or the payment provider. |
-| **from price list** | Catalogue cost on the order date. |
-| **from Shopify** | Cost per item entered in Shopify. Used only when there is no supplier cost. |
-| **estimated** | A stated assumption (card fees, or 20% printer VAT when the invoice has no tax line). |
-| Yellow note | Something needs a person. |
+| Green dot | On target / found / fine |
+| Amber dot or **!** | Worth a look |
+| Red dot | Too low or losing money |
+| Hollow dot | Can't be checked (no cost) |
+| **~£** | Approximate: some items sold have no cost, so the margin of the rest is applied |
+| **actual** | From Inkthreadable's invoice or Shopify's payout |
+| **Shopify** cost | Cost per item in Shopify, including postage and VAT |
+| **price list** | Inkthreadable's catalogue price + typical postage + VAT |
 
 ---
 
 ## What this app will not do
 
 - Invent a cost, a bank match, or a supplier link.
-- Treat Wix-era bank rows as Shopify.
-- Count a supplier refund as sales income.
-- Count a locked Salary credit as a sale (unless you recategorise it as Direct Sales Income).
-- Show excluded or transfer categories on Cash, Expenses or Insights.
-- Overwrite the Finance Dashboard workbook.
+- Change a category, mapping or match you chose by hand.
+- Count a supplier refund or pot transfer as sales.
 - Write a profit figure when a cost is missing.
-- Change real books from **Simulate**.
+- Change real books from **What if…**.
+- Overwrite the Finance Dashboard workbook.

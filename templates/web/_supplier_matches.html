@@ -1,0 +1,24 @@
+<div class="table-wrap"><table>
+  <thead><tr><th>Invoice</th><th>Paid</th><th class="num">Invoice</th><th class="num">Bank</th><th>Why</th><th></th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+      <tr>
+        <td>{{ row.supplier_order.supplier_reference }}<span class="sub">{{ row.supplier_order.placed_at|date:"j M Y" }}</span></td>
+        <td>{{ row.bank_transaction.occurred_on|date:"j M Y" }}</td>
+        <td class="num">£{{ row.supplier_order.known_total|floatformat:2 }}</td>
+        <td class="num">£{{ row.bank_transaction.amount|floatformat:2 }}</td>
+        <td class="muted small">{{ row.reason }}</td>
+        <td style="white-space:nowrap">
+          {% if row.persisted %}
+            {% if not row.is_confirmed %}
+              <form class="inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm"><input type="hidden" name="link_id" value="{{ row.persisted.pk }}"><button class="btn btn-small" type="submit">Confirm</button></form>
+            {% endif %}
+            <form class="inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="clear"><input type="hidden" name="link_id" value="{{ row.persisted.pk }}"><button class="btn btn-small btn-danger" type="submit">Clear</button></form>
+          {% else %}
+            <form class="inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm"><input type="hidden" name="transaction_id" value="{{ row.bank_transaction.pk }}"><input type="hidden" name="kind" value="{{ row.kind }}"><button class="btn btn-small" type="submit">Confirm</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table></div>

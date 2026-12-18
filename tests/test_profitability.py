@@ -416,6 +416,40 @@ def test_shopify_cost_is_used_only_when_no_supplier_cost_exists(make_product):
     assert basis == Basis.SHOPIFY
 
 
+def test_shopify_cost_already_includes_postage_and_vat(make_product, make_order):
+    """Laura enters Shopify's cost per item as the full checkout cost."""
+    product = make_product(variants=[("Black", "L", "24.99")])
+    variant = product.variants.get()
+    variant.shopify_unit_cost = Decimal("15.25")
+    variant.save(update_fields=["shopify_unit_cost"])
+    order = make_order(lines=[(variant, 1, "24.99")], payment_fee="0.60")
+
+    result = compute_order_profit(order)
+
+    assert result.is_complete
+    assert result.supplier_product_cost == Decimal("15.25")
+    assert result.supplier_shipping_cost == Decimal("0.00")
+    assert result.supplier_tax == Decimal("0.00")
+    assert result.supplier_shipping_cost_basis == Basis.SHOPIFY
+    # 24.99 + 3.95 postage charged - 15.25 landed cost - 0.60 card fee
+    assert result.contribution_profit == Decimal("13.09")
+
+
+def test_vat_estimate_skips_lines_costed_from_shopify(make_product, map_variant, make_order):
+    product = make_product(variants=[("Black", "L", "24.99"), ("White", "S", "24.99")])
+    shopify_costed, price_listed = product.variants.order_by("pk")
+    shopify_costed.shopify_unit_cost = Decimal("15.25")
+    shopify_costed.save(update_fields=["shopify_unit_cost"])
+    map_variant(price_listed, cost="10.00")
+    order = make_order(lines=[(shopify_costed, 1, "24.99"), (price_listed, 1, "24.99")])
+
+    result = compute_order_profit(order)
+
+    # Postage is unknown for the price-list line, so this order stays incomplete,
+    # and VAT is estimated on the £10 printer cost only, not the £15.25.
+    assert result.supplier_tax == Decimal("2.00")
+
+
 def test_a_supplier_mapping_beats_the_shopify_cost(make_product, map_variant):
     product = make_product(variants=[("Black", "L", "24.99")])
     variant = product.variants.get()

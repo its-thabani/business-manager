@@ -21,7 +21,13 @@ def ensure_operator_user() -> tuple[object, bool]:
         },
     )
     if created:
-        user.set_password(os.environ.get("OPERATOR_PASSWORD", "1234"))
+        # No published default: without OPERATOR_PASSWORD the account starts
+        # locked and the password is set from Django Admin or the shell.
+        password = os.environ.get("OPERATOR_PASSWORD", "")
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
         user.save()
         return user, True
     changed = False

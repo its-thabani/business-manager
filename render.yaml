@@ -26,7 +26,7 @@ services:
       - key: SHOPIFY_STORE
         value: scctj4-i8.myshopify.com
       - key: SHOPIFY_API_VERSION
-        value: "2025-01"
+        value: "2026-10"
       - key: INKTHREADABLE_APP_ID
         value: APP-00146434
       - key: INKTHREADABLE_BASE_URL

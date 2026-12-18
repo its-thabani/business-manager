@@ -14,8 +14,9 @@ rule name so they are easy to find and disable in the UI:
   spreadsheet lumped together under a single "Income" label. Reporting is driven
   by category *kind*, so totals are unaffected by this extra granularity.
 
-Seeding is idempotent: running it again updates definitions in place and never
-deletes user edits or creates duplicates.
+Seeding is create-once: each built-in category and rule is created the first
+time and recorded in ``SeededDefault``. Later runs never edit, re-enable or
+re-create it, so changes made in the app (or a deletion) survive every deploy.
 """
 
 from __future__ import annotations
@@ -297,6 +298,16 @@ ADDED_RULES: tuple[RuleSeed, ...] = (
         amount_condition=AmountCondition.POSITIVE,
         priority=15,
     ),
+    # From September 2026 Shopify Payments deposits arrive as "SHOPIFY INC /
+    # SHOPIFY /PAYER ACC" instead of Stripe. Money in from Shopify is takings;
+    # without this the ported "Shopify" rule filed them as Store Hosting.
+    RuleSeed(
+        "SHOPIFY",
+        "Shopify Payout",
+        name="ADDED — Shopify Payments deposit is a payout, not hosting",
+        amount_condition=AmountCondition.POSITIVE,
+        priority=12,
+    ),
     # The Shopify subscription debit, kept distinct from the payout rule above.
     RuleSeed(
         "SHOPIFY",
@@ -311,6 +322,16 @@ ADDED_RULES: tuple[RuleSeed, ...] = (
         name="ADDED — Facebook / Meta ads",
         amount_condition=AmountCondition.NEGATIVE,
         priority=30,
+    ),
+    # Monzo pots ("Ad Spend Pot", "Savings Pot") are her own money moving
+    # between pots, like the ported "Reserve Pot" rule.
+    RuleSeed(
+        "Pot",
+        "EXCLUDE",
+        name="ADDED — Monzo pot transfer is your own money moving",
+        match_type=MatchType.ENDS_WITH,
+        match_field=MatchField.COUNTERPARTY,
+        priority=50,
     ),
     RuleSeed(
         "HMRC",
@@ -342,10 +363,26 @@ class SeedResult:
     warnings: list[str] = field(default_factory=list)
 
 
+def _category_key(spec: CategorySeed) -> str:
+    return f"category:{spec.name}"
+
+
+def _rule_key(spec: RuleSeed) -> str:
+    return f"rule:{spec.pattern}|{spec.match_type}|{spec.match_field}|{spec.amount_condition}"
+
+
 def seed_categories() -> SeedResult:
+    """Create any built-in category that has never existed. Never edits one that does."""
+    from apps.finance.models import SeededDefault
+
     result = SeedResult()
+    done = set(SeededDefault.objects.values_list("key", flat=True))
     for spec in CATEGORIES:
-        _, created = Category.objects.update_or_create(
+        key = _category_key(spec)
+        if key in done:
+            result.categories_updated += 1
+            continue
+        _, created = Category.objects.get_or_create(
             name=spec.name,
             defaults={
                 "kind": spec.kind,
@@ -356,6 +393,7 @@ def seed_categories() -> SeedResult:
                 "is_active": True,
             },
         )
+        SeededDefault.objects.get_or_create(key=key)
         if created:
             result.categories_created += 1
         else:
@@ -364,35 +402,49 @@ def seed_categories() -> SeedResult:
 
 
 def seed_rules(result: SeedResult | None = None) -> SeedResult:
+    """Create any built-in rule that has never been seeded.
+
+    A rule seeded once is left alone forever after: if Laura changes its
+    category, switches it off or deletes it, the next deploy respects that.
+    """
+    from apps.finance.models import SeededDefault
+
     result = result or SeedResult()
     categories = {c.name: c for c in Category.objects.all()}
+    done = set(SeededDefault.objects.values_list("key", flat=True))
 
     for spec in ALL_RULES:
+        key = _rule_key(spec)
+        if key in done:
+            result.rules_updated += 1
+            continue
         category = categories.get(spec.category)
         if category is None:
             result.warnings.append(
                 f"Rule for {spec.pattern!r} references unknown category {spec.category!r} and was skipped"
             )
             continue
-
-        # Keyed on the rule's identity (what it matches), so re-seeding updates
-        # the existing rule rather than adding a near-duplicate.
-        _, created = CategoryRule.objects.update_or_create(
+        existing = CategoryRule.objects.filter(
             pattern=spec.pattern,
             match_type=spec.match_type,
             match_field=spec.match_field,
             amount_condition=spec.amount_condition,
-            defaults={
-                "category": category,
-                "priority": spec.priority,
-                "name": spec.name,
-                "is_active": True,
-            },
-        )
-        if created:
+        ).first()
+        if existing is None:
+            CategoryRule.objects.create(
+                pattern=spec.pattern,
+                match_type=spec.match_type,
+                match_field=spec.match_field,
+                amount_condition=spec.amount_condition,
+                category=category,
+                priority=spec.priority,
+                name=spec.name,
+                is_active=True,
+            )
             result.rules_created += 1
         else:
             result.rules_updated += 1
+        SeededDefault.objects.get_or_create(key=key)
     return result
 
 

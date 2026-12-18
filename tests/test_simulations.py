@@ -129,8 +129,9 @@ def test_new_product_quote_is_on_its_own_page(client):
     assert "Price range" in html
 
     simulate = client.get("/simulate/?range=all")
-    assert b"Price a new product" not in simulate.content
-    assert b">Price<" in simulate.content
+    # Pricing, new-product price and what-if share one tab strip.
+    assert b'href="/price/"' in simulate.content
+    assert b'href="/pricing/"' in simulate.content
 
 
 def test_line_chart_places_a_higher_point_higher_on_the_page():

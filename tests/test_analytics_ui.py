@@ -61,24 +61,25 @@ def test_pie_slices_are_shares_of_the_sum():
 def test_cash_dashboard_includes_the_monthly_chart(client, make_txn, category_by_name):
     make_txn("40.00", category=category_by_name("Shopify Payout"), counterparty="Shopify")
 
-    response = client.get("/?range=ytd")
+    response = client.get("/money/?range=ytd")
 
     assert response.status_code == 200
-    assert b"Profit and revenue over time" in response.content
+    assert b"Month by month" in response.content
+    assert b'id="months-chart"' in response.content
     assert b"Where the money went" in response.content
-    assert b"excluding salary" in response.content
+    assert b"before salary and tithe" in response.content
 
 
 def test_cash_dashboard_can_include_salary_and_tithe(client, make_txn, category_by_name):
     make_txn("100.00", category=category_by_name("Shopify Payout"), counterparty="Stripe")
     make_txn("-20.00", category=category_by_name("Salary"), counterparty="Wages")
 
-    hidden = client.get("/?range=all")
-    shown = client.get("/?range=all&drawings=1")
+    hidden = client.get("/money/?range=all")
+    shown = client.get("/money/?range=all&drawings=1")
 
     assert hidden.status_code == shown.status_code == 200
-    assert b"Expenses (exc. salary" in hidden.content
-    assert b"Include salary" in hidden.content
+    assert b"not counting salary and tithe" in hidden.content
+    assert b"After salary &amp; tithe" in hidden.content
     assert b"including salary and tithe" in shown.content
 
 
@@ -192,7 +193,7 @@ def test_cash_dashboard_does_not_offer_a_spreadsheet_mode(client, make_txn, cate
     make_txn("30.00", category=category_by_name("Salary"), counterparty="Laura Sibanda")
     make_txn("21.73", category=category_by_name("Apparel"), counterparty="Inkthreadable")
 
-    response = client.get("/?range=all")
+    response = client.get("/money/?range=all")
 
     assert response.status_code == 200
     assert b"Match spreadsheet" not in response.content
@@ -201,20 +202,19 @@ def test_cash_dashboard_does_not_offer_a_spreadsheet_mode(client, make_txn, cate
     assert b"sort=total" in response.content
 
 
-def test_insights_page_lists_numbered_findings_and_the_wix_cutoff(
-    client, make_product, make_order, make_txn, category_by_name
-):
+def test_insights_now_live_on_the_overview(client, make_product, make_order, make_txn, category_by_name):
     product = make_product(title="Lifeline Hoodie", variants=[("Black", "L", "34.99")])
-    make_order(lines=[(product.variants.get(), 2, "34.99")])
+    make_order(lines=[(product.variants.get(), 2, "34.99")], when=date.today())
     make_txn("40.00", category=category_by_name("Income"), counterparty="Stripe")
-    make_txn("15.00", category=category_by_name("Income"), counterparty="Wix", when=date(2025, 3, 1))
 
-    response = client.get("/insights/?range=all")
+    old = client.get("/insights/?range=all")
+    assert old.status_code == 302
+    assert old["Location"] == "/?range=all"
 
+    response = client.get("/?range=all")
     assert response.status_code == 200
-    assert b"Insights" in response.content
-    assert b"Lifeline Hoodie" in response.content
-    assert b"Wix" in response.content
+    assert b"Worth knowing" in response.content
+    assert b"Best seller: Lifeline Hoodie" in response.content
 
 
 def test_products_page_ranks_what_sold_and_withholds_incomplete_profit(
@@ -382,7 +382,7 @@ def test_product_detail_shows_size_mix(client, make_product, map_variant, make_o
 
     assert response.status_code == 200
     assert b"Classic Tee" in response.content
-    assert b"<h2 class=\"page-heading\">" in response.content
+    assert b"<h1>" in response.content
     assert b"Size mix" in response.content
     assert b">L<" in response.content or b"L" in response.content
 
@@ -613,7 +613,7 @@ def test_data_health_is_the_only_place_needed_to_update_the_shop(client):
 
 def test_cash_table_can_be_downloaded_as_csv(client, make_txn, category_by_name):
     make_txn("40.00", category=category_by_name("Shopify Payout"), counterparty="Stripe")
-    response = client.get("/?range=all&export=csv")
+    response = client.get("/money/?range=all&export=csv")
     assert response.status_code == 200
     assert "text/csv" in response["Content-Type"]
     assert b"Revenue" in response.content

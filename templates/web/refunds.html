@@ -72,7 +72,7 @@
   </div>
 
   <h2>By product</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if sort == 'name' %}on{% endif %}" href="?{{ range_query }}&amp;sort=name&amp;vsort={{ vsort }}&amp;osort={{ osort }}{% if product_id %}&amp;product={{ product_id }}{% endif %}{% if not hide_digital %}&amp;hide_digital=0{% endif %}{% if not hide_zero %}&amp;hide_zero=0{% endif %}">Product</a></th>
@@ -99,10 +99,10 @@
         <tr><td colspan="5" class="muted">No refunds on sales in this period.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 
   <h2>By variant</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if vsort == 'name' %}on{% endif %}" href="?{{ range_query }}&amp;sort={{ sort }}&amp;vsort=name&amp;osort={{ osort }}{% if product_id %}&amp;product={{ product_id }}{% endif %}{% if not hide_digital %}&amp;hide_digital=0{% endif %}{% if not hide_zero %}&amp;hide_zero=0{% endif %}">Variant</a></th>
@@ -125,10 +125,10 @@
         <tr><td colspan="5" class="muted">No returned variants{% if product_id %} for this product{% endif %}.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 
   <h2>Refunds</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if osort == 'name' %}on{% endif %}" href="?{{ range_query }}&amp;sort={{ sort }}&amp;vsort={{ vsort }}&amp;osort=name{% if product_id %}&amp;product={{ product_id }}{% endif %}{% if not hide_digital %}&amp;hide_digital=0{% endif %}{% if not hide_zero %}&amp;hide_zero=0{% endif %}">Order</a></th>
@@ -153,5 +153,5 @@
         <tr><td colspan="6" class="muted">No refunds on sales in this period.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

@@ -4,12 +4,11 @@
 {% block subtitle %}{{ shown }} of {{ total }} countable Shopify order{{ total|pluralize }}{% endblock %}
 
 {% block content %}
-  <h2>Orders</h2>
   {% include "web/_export.html" %}
   <nav class="chips" aria-label="Order filters">
-    <a class="{% if hide_free %}on{% endif %}" href="?sort={{ sort }}{% if hide_free %}&amp;hide_free=0{% endif %}">
-      {% if hide_free %}Hiding £0 / free downloads{% else %}Including £0 orders{% endif %}
-    </a>
+    <a class="{% if hide_free and not only_free %}on{% endif %}" href="?sort={{ sort }}">Paid orders</a>
+    <a class="{% if only_free %}on{% endif %}" href="?sort={{ sort }}&amp;free=only">Free orders that were posted</a>
+    <a class="{% if not hide_free and not only_free %}on{% endif %}" href="?sort={{ sort }}&amp;hide_free=0">Everything, including free downloads</a>
   </nav>
   {% if hide_free and free_count %}
     <p class="period muted">
@@ -18,7 +17,7 @@
       not missing prices.
     </p>
   {% endif %}
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th><a class="{% if sort == 'name' or sort == '-name' %}on{% endif %}" href="?sort={% if sort == 'name' %}-name{% else %}name{% endif %}{% if not hide_free %}&amp;hide_free=0{% endif %}">Order</a></th>
@@ -46,5 +45,5 @@
         <tr><td colspan="6" class="muted">No orders match these filters. Update Shopify on Data health.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endblock %}

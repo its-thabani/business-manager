@@ -1,4 +1,4 @@
-"""Views for matching Shopify sales days and supplier invoices to bank cash."""
+"""Printer bills: Inkthreadable charges in the bank matched to their invoices."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from apps.analytics.reconciliation import (
     find_live_suggestion,
     reconcile,
 )
+from apps.analytics.cache import remember
 from apps.core.periods import PRESETS
 from apps.finance.models import CashLink, CashLinkKind
-from apps.web.charts import column_chart
 from apps.web.views import _requested_range
 
 
@@ -48,7 +48,9 @@ def reconciliation(request):
                 messages.success(request, "Match confirmed.")
         elif action == "confirm_all":
             result = apply_suggestions()
-            CashLink.objects.filter(confidence="suggested").update(confidence="confirmed")
+            CashLink.objects.filter(confidence="suggested", kind=CashLinkKind.SUPPLIER_ORDER).update(
+                confidence="confirmed"
+            )
             messages.success(
                 request,
                 f"Confirmed every current suggestion ({result['created'] + result['updated']} rows).",
@@ -56,10 +58,10 @@ def reconciliation(request):
         elif action == "clear" and request.POST.get("link_id"):
             clear_link(get_object_or_404(CashLink, pk=request.POST["link_id"]))
             messages.success(request, "Match cleared.")
-        return redirect(f"{request.path}?range={preset}")
+        query = request.GET.urlencode()
+        return redirect(f"{request.path}?{query}" if query else request.path)
 
-    report = reconcile(date_range)
-    months = column_chart(report.months, ["expected", "payouts", "supplier"])
+    report = remember(("reconcile", date_range.start, date_range.end), lambda: reconcile(date_range))
     return render(
         request,
         "web/reconciliation.html",
@@ -69,6 +71,7 @@ def reconciliation(request):
             "presets": PRESETS,
             "selected_preset": preset,
             "report": report,
-            "months": months,
+            "suggested": [row for row in report.supplier_matches if not row.is_confirmed],
+            "confirmed": [row for row in report.supplier_matches if row.is_confirmed],
         },
     )
