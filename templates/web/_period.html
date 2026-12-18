@@ -1,7 +1,7 @@
 <div class="period-picker">
   <form method="get" aria-label="Date range">
     {% for key, value in request.GET.items %}
-      {% if key != "range" and key != "start" and key != "end" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+      {% if key != "range" and key != "start" and key != "end" and key != "page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
     {% endfor %}
     <label class="sr-only" for="period-range">Period</label>
     <select id="period-range" name="range" data-autosubmit>
@@ -17,7 +17,7 @@
     <summary class="btn btn-small">Pick dates</summary>
     <form class="custom" method="get" aria-label="Custom date range">
       {% for key, value in request.GET.items %}
-        {% if key != "range" and key != "start" and key != "end" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+        {% if key != "range" and key != "start" and key != "end" and key != "page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
       {% endfor %}
       <div><label for="period-start">From</label><input type="date" id="period-start" name="start" value="{{ date_range.start|date:'Y-m-d' }}" required></div>
       <div><label for="period-end">To</label><input type="date" id="period-end" name="end" value="{{ date_range.end|date:'Y-m-d' }}" required></div>

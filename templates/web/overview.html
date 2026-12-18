@@ -2,7 +2,7 @@
 {% load humanize %}
 
 {% block heading %}Overview{% endblock %}
-{% block subtitle %}Have I made money, what needs doing, and what's worth knowing.{% endblock %}
+{% block subtitle %}Have I made money, is the shop paying its way, and what needs doing.{% endblock %}
 {% block tools %}
   <form method="post" action="/refresh/">{% csrf_token %}<input type="hidden" name="next" value="/"><button class="btn" type="submit">Update now</button></form>
 {% endblock %}
@@ -10,58 +10,72 @@
 {% block content %}
   {% include "web/_period.html" %}
 
-  <section class="hero" aria-label="Profit">
-    <div class="eyebrow">Profit · {{ date_range.label|lower }}</div>
-    <div class="big {% if o.profit < 0 %}neg{% endif %}">{% if o.profit < 0 %}−{% endif %}£{{ o.profit|floatformat:2|cut:"-"|intcomma }}</div>
-    <p>
-      £{{ o.money_in|floatformat:0|intcomma }} came in from sales and £{{ o.money_out|floatformat:0|intcomma }} went out on running the shop
-      (printing, postage, software, ads). That is before your salary and tithe.
+  <section class="hero hero-split" aria-label="Profit">
+    <div>
+      <div class="eyebrow">Profit · {{ date_range.label|lower }}</div>
+      <div class="big {% if o.profit < 0 %}neg{% endif %}">{% if o.profit < 0 %}−{% endif %}£{{ o.profit|floatformat:0|cut:"-"|intcomma }}</div>
+      <p>£{{ o.money_in|floatformat:0|intcomma }} came in from sales · £{{ o.money_out|floatformat:0|intcomma }} went out on running the shop.</p>
       {% if o.profit_change_pct is not None %}
-        <span class="{% if o.profit_change_pct < 0 %}neg{% else %}pos{% endif %}">{% if o.profit_change_pct >= 0 %}Up{% else %}Down{% endif %} {{ o.profit_change_pct|floatformat:0|cut:"-" }}%</span> on the same dates last year.
+        <p><span class="change {% if o.profit_change_pct < 0 %}down{% else %}up{% endif %}">{% if o.profit_change_pct >= 0 %}↑ Up{% else %}↓ Down{% endif %} {{ o.profit_change_pct|floatformat:0|cut:"-" }}%</span> <span class="muted small">on the same dates last year</span></p>
       {% endif %}
-    </p>
-    <p class="muted small">
-      After salary and tithe: {% if o.profit_after_drawings < 0 %}−{% endif %}£{{ o.profit_after_drawings|floatformat:2|cut:"-"|intcomma }}.
-      {% if o.bank_is_behind %}Bank figures run to {{ o.last_bank_date|date:"j M" }}, the date of the latest Monzo upload.{% endif %}
-      <a href="/money/?{{ range_query }}">See the full breakdown</a>
-    </p>
+    </div>
+    <dl class="side-facts">
+      <div><dt>Shopify sales</dt><dd><a href="/orders/?{{ range_query }}">£{{ o.shop_sales|floatformat:0|intcomma }}</a> <span>{{ o.paid_orders }} order{{ o.paid_orders|pluralize }}</span></dd></div>
+      {% if o.shop.displayed_profit is not None %}
+        <div><dt>Kept after printing, postage &amp; card fees</dt><dd><a href="/products/?{{ range_query }}">{% if o.shop.is_estimate %}~{% endif %}£{{ o.shop.displayed_profit|floatformat:0|intcomma }}</a>{% if o.shop.displayed_margin_pct is not None %} <span>{{ o.shop.displayed_margin_pct|floatformat:0 }}p in every £1</span>{% endif %}</dd></div>
+      {% endif %}
+      <div><dt>After owner pay &amp; tithe <span class="muted">(not part of profit)</span></dt><dd>{% if o.profit_after_drawings < 0 %}−{% endif %}£{{ o.profit_after_drawings|floatformat:0|cut:"-"|intcomma }}</dd></div>
+      {% if o.last_bank_date %}<div><dt>Bank figures run to</dt><dd>{{ o.last_bank_date|date:"j M Y" }} <a class="small" href="/money/?{{ range_query }}">Full breakdown</a></dd></div>{% endif %}
+    </dl>
   </section>
 
-  <div class="cards">
-    <a class="tile" href="/orders/?{{ range_query }}">
-      <div class="label">Shopify sales</div>
-      <div class="value">£{{ o.shop_sales|floatformat:0|intcomma }}</div>
-      <div class="hint">{{ o.paid_orders }} paid order{{ o.paid_orders|pluralize }}{% if o.average_order %} · £{{ o.average_order|floatformat:2 }} average{% endif %}</div>
-    </a>
-    <a class="tile" href="/products/?{{ range_query }}">
-      <div class="label">Kept from those sales</div>
-      {% if o.shop.displayed_profit is not None %}
-        <div class="value">{% if o.shop.is_estimate %}~{% endif %}£{{ o.shop.displayed_profit|floatformat:0|intcomma }}</div>
-        <div class="hint">after printing, postage and card fees{% if o.shop.displayed_margin_pct is not None %} · {{ o.shop.displayed_margin_pct|floatformat:0 }}p in every £1{% endif %}</div>
-      {% else %}
-        <div class="value">—</div><div class="hint">no costs recorded yet</div>
-      {% endif %}
-    </a>
-    <a class="tile" href="/shop/">
-      <div class="label">Shop visits · last 30 days</div>
-      {% if o.visitors %}
-        <div class="value">{{ o.visitors.sessions|intcomma }}</div>
-        <div class="hint">{{ o.visitors.orders }} bought · {{ o.visitors.conversion }}%</div>
-      {% else %}
-        <div class="value">—</div><div class="hint">appears after the next update</div>
-      {% endif %}
-    </a>
-    <a class="tile" href="/pricing/">
-      <div class="label">Priced at your {{ pricing.target|floatformat:0 }}% markup</div>
-      <div class="value">{{ pricing.on_target }} <span class="muted" style="font-size:1rem;font-weight:500">of {{ pricing.rows|length }}</span></div>
-      <div class="hint">{% if pricing.too_low or pricing.below_target %}{{ pricing.too_low|add:pricing.below_target }} below target{% else %}none below target{% endif %}{% if pricing.missing_cost %} · {{ pricing.missing_cost }} without a cost{% endif %}</div>
-    </a>
-  </div>
+  {% with h=o.health %}
+  <section aria-labelledby="health-title">
+    <h2 id="health-title" class="strip-title">Is the shop paying its way?</h2>
+    <div class="health">
+      <a class="tile" href="/orders/?{{ range_query }}">
+        <div class="label">Orders a month</div>
+        <div class="value">{% if h.orders_per_month is not None %}{{ h.orders_per_month }}{% else %}—{% endif %}</div>
+        {% if h.orders_change_pct is not None %}
+          <div class="status {{ h.orders_status }}">{% if h.orders_change_pct >= 0 %}Up{% else %}Down{% endif %} {{ h.orders_change_pct|floatformat:0|cut:"-" }}%</div>
+          <div class="hint">{{ h.orders_per_month_last_year }} a month on the same dates last year</div>
+        {% else %}
+          <div class="hint">paid orders, from Shopify</div>
+        {% endif %}
+      </a>
+      <a class="tile" href="/products/?{{ range_query }}">
+        <div class="label">Kept per order</div>
+        <div class="value">{% if h.kept_per_order is not None %}£{{ h.kept_per_order|floatformat:2 }}{% else %}—{% endif %}</div>
+        <div class="hint">after printing, postage and card fees</div>
+      </a>
+      <a class="tile" href="/expenses/?{{ range_query }}">
+        <div class="label">Running costs a month</div>
+        <div class="value">{% if h.running_costs_per_month is not None %}£{{ h.running_costs_per_month|floatformat:0|intcomma }}{% else %}—{% endif %}</div>
+        <div class="hint">software, hosting, ads and the like, from the bank</div>
+      </a>
+      <div class="tile">
+        <div class="label">Orders to cover running costs</div>
+        {% if h.break_even_orders is not None %}
+          <div class="value">{{ h.break_even_orders }} <span class="unit">a month</span></div>
+          <div class="status {{ h.break_even_status }}">{% if h.break_even_status == "good" %}Covered{% elif h.break_even_status == "warning" %}Only just covered{% else %}Not covered{% endif %}</div>
+          <div class="hint">You average {{ h.orders_per_month }}.{% if h.left_after_running_costs is not None %} {% if h.left_after_running_costs >= 0 %}About £{{ h.left_after_running_costs|floatformat:0|intcomma }} a month left over.{% else %}About £{{ h.left_after_running_costs|floatformat:0|cut:"-"|intcomma }} a month short.{% endif %}{% endif %}</div>
+        {% else %}
+          <div class="value">—</div><div class="hint">needs orders with known costs</div>
+        {% endif %}
+      </div>
+      <a class="tile" href="/money/transactions/">
+        <div class="label">Money in Monzo</div>
+        <div class="value">{% if h.balance is not None %}£{{ h.balance|floatformat:0|intcomma }}{% else %}—{% endif %}</div>
+        <div class="hint">{% if h.balance_on %}on {{ h.balance_on|date:"j M" }} · main account, not pots{% else %}appears with the next Monzo upload{% endif %}</div>
+      </a>
+    </div>
+  </section>
+  {% endwith %}
 
   <div class="grid-2 wide-left">
     <figure class="chart-card" data-chart="overview-months" aria-label="Money in, money out and profit, last 12 months">
-      <div class="chart-title">Last 12 months</div>
-      <div class="chart-sub">From the bank. Profit is before salary and tithe.</div>
+      <div class="chart-title">Money in and out, last 12 months</div>
+      <div class="chart-sub">From the bank. Profit is before owner pay and tithe.</div>
       <div class="chart-body"></div>
     </figure>
     <section class="panel" aria-label="To do">
@@ -81,16 +95,26 @@
   </div>
   {{ chart|json_script:"overview-months" }}
 
-  {% if o.findings %}
-    <h2>Worth knowing</h2>
-    <ul class="findings">
-      {% for f in o.findings %}
-        <li>
-          <h3>{{ f.title }}</h3>
-          <p>{{ f.body }}</p>
-          {% if f.url %}<a href="{{ f.url }}">{{ f.link_text }} →</a>{% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-  {% endif %}
+  <div class="grid-2 wide-left">
+    <figure class="chart-card" data-chart="overview-orders" aria-label="Paid orders per month, compared with the year before">
+      <div class="chart-title">Orders a month</div>
+      <div class="chart-sub">Paid Shopify orders in each complete month, against the same month a year before.</div>
+      <div class="chart-body"></div>
+    </figure>
+    {% if o.findings %}
+      <section class="panel" aria-label="Worth knowing">
+        <h2>Worth knowing</h2>
+        <ul class="findings compact">
+          {% for f in o.findings %}
+            <li>
+              <strong>{{ f.title }}</strong>
+              <p>{{ f.body }}</p>
+              {% if f.url %}<a href="{{ f.url }}">{{ f.link_text }} →</a>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+  {{ orders_chart|json_script:"overview-orders" }}
 {% endblock %}

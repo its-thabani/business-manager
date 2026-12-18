@@ -7,9 +7,9 @@
 {% block content %}
   {% include "web/_period.html" %}
 
-  <nav class="chips" aria-label="Salary and tithe">
-    <a class="{% if not include_drawings %}on{% endif %}" href="?{{ range_query }}{% if sort and sort != 'total' %}&amp;sort={{ sort }}{% endif %}">Before salary &amp; tithe</a>
-    <a class="{% if include_drawings %}on{% endif %}" href="?{{ range_query }}&amp;drawings=1{% if sort and sort != 'total' %}&amp;sort={{ sort }}{% endif %}">After salary &amp; tithe</a>
+  <nav class="chips" aria-label="Owner pay and tithe">
+    <a class="{% if not include_drawings %}on{% endif %}" href="?{{ range_query }}{% if sort and sort != 'total' %}&amp;sort={{ sort }}{% endif %}">Profit</a>
+    <a class="{% if include_drawings %}on{% endif %}" href="?{{ range_query }}&amp;drawings=1{% if sort and sort != 'total' %}&amp;sort={{ sort }}{% endif %}">After owner pay &amp; tithe</a>
   </nav>
 
   <div class="cards">
@@ -24,7 +24,7 @@
     <div class="card">
       <div class="label">Money out</div>
       <div class="value">£{{ displayed_expenses|floatformat:2|intcomma }}</div>
-      <div class="period">{% if include_drawings %}including salary and tithe{% else %}not counting salary and tithe{% endif %}</div>
+      <div class="period">{% if include_drawings %}including owner pay and tithe{% else %}not counting owner pay and tithe{% endif %}</div>
     </div>
     <div class="card">
       <div class="label">Profit</div>
@@ -50,14 +50,14 @@
     <div class="note">
       <strong>Left out until categorised:</strong>
       {% if uncategorised.in_count %}{{ uncategorised.in_count }} payment{{ uncategorised.in_count|pluralize }} in (£{{ uncategorised.in_total|floatformat:2|intcomma }}){% endif %}{% if uncategorised.in_count and uncategorised.out_count %} and {% endif %}{% if uncategorised.out_count %}{{ uncategorised.out_count }} payment{{ uncategorised.out_count|pluralize }} out (£{{ uncategorised.out_total|floatformat:2|intcomma }}){% endif %}.
-      <a href="/money/uncategorised/">Choose categories</a>
+      <a href="/money/transactions/?cat=none&amp;range=all">Choose categories</a>
     </div>
   {% endif %}
 
   <div class="grid-2 wide-left">
     <figure class="chart-card" data-chart="months-chart" aria-label="Money in, money out and profit by month">
       <div class="chart-title">Month by month</div>
-      <div class="chart-sub">Profit {% if include_drawings %}after{% else %}before{% endif %} salary and tithe.</div>
+      <div class="chart-sub">{% if include_drawings %}What was left after owner pay and tithe.{% else %}Profit, before owner pay and tithe.{% endif %}</div>
       <div class="chart-body"></div>
     </figure>
     <figure class="chart-card" data-chart="spend-chart" aria-label="Spending by category">
@@ -74,7 +74,7 @@
     <thead><tr><th>Line</th><th class="num">Amount</th></tr></thead>
     <tbody>
       {% for label, value in rows %}
-        <tr {% if label == "Net profit" or label == "Contribution profit" or label == "Profit (exc. salary & tithe)" %}class="total"{% endif %}>
+        <tr {% if label == "Profit" or label == "Contribution profit" %}class="total"{% endif %}>
           <td>{{ label }}</td><td class="num">{{ value }}</td>
         </tr>
       {% endfor %}

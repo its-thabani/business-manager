@@ -13,7 +13,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str, str]]]] = [
         "Money",
         [
             ("money", "Cash & profit", "/money/"),
-            ("expenses", "Expenses", "/expenses/"),
+            ("transactions", "Transactions", "/money/transactions/"),
             ("payouts", "Shopify payouts", "/payouts/"),
             ("reconciliation", "Printer bills", "/reconciliation/"),
         ],
@@ -55,7 +55,8 @@ PARENT = {
     "refunds": "orders",
     "shipping": "orders",
     "blanks": "mapping",
-    "uncategorised": "expenses",
+    "uncategorised": "transactions",
+    "expenses": "transactions",
 }
 
 TABS: dict[str, list[tuple[str, str, str]]] = {
@@ -74,20 +75,21 @@ TABS: dict[str, list[tuple[str, str, str]]] = {
         ("mapping", "Products", "/mapping/"),
         ("blanks", "Blanks", "/mapping/blanks/"),
     ],
-    "expenses": [
-        ("expenses", "Expenses", "/expenses/"),
-        ("uncategorised", "Needs a category", "/money/uncategorised/"),
+    "transactions": [
+        ("transactions", "All transactions", "/money/transactions/"),
+        ("expenses", "Spending by category", "/expenses/"),
     ],
 }
 
 # Tabs that keep the chosen date range when switching.
-RANGED_TABS = {"orders", "discounts", "refunds", "shipping", "expenses", "uncategorised"}
+RANGED_TABS = {"orders", "discounts", "refunds", "shipping", "expenses", "transactions"}
 
 # Sidebar names win over tab names ("Pricing", not its first tab "Margins").
 TITLES = {key: label for tabs in TABS.values() for key, label, _ in tabs}
 TITLES.update({key: label for _, items in SECTIONS for key, label, _ in items})
 TITLES.update({"price": "Price a new product", "simulate": "What if…", "blanks": "Blanks"})
 TITLES.update({"cash": "Cash & profit", "insights": "Overview", "uncategorised": "Needs a category"})
+TITLES.update({"expenses": "Spending by category"})
 
 
 def section_for(nav: str | None) -> str | None:

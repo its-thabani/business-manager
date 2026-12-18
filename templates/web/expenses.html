@@ -11,7 +11,7 @@
 
   <nav class="chips" aria-label="Salary and tithe">
     <a class="{% if include_drawings %}on{% endif %}" href="?{{ range_query }}{% if sort != 'date' %}&amp;sort={{ sort }}{% endif %}">All true expenses</a>
-    <a class="{% if not include_drawings %}on{% endif %}" href="?{{ range_query }}&amp;drawings=0{% if sort != 'date' %}&amp;sort={{ sort }}{% endif %}">Hide salary &amp; tithe</a>
+    <a class="{% if not include_drawings %}on{% endif %}" href="?{{ range_query }}&amp;drawings=0{% if sort != 'date' %}&amp;sort={{ sort }}{% endif %}">Hide owner pay &amp; tithe</a>
   </nav>
 
   <p class="muted">
@@ -28,7 +28,7 @@
       <div class="value">£{{ analysis.total|floatformat:2 }}</div>
       <div class="period">
         {{ analysis.count|intcomma }} outgoing{{ analysis.count|pluralize }}
-        {% if not include_drawings %} · salary and tithe left out{% endif %}
+        {% if not include_drawings %} · owner pay and tithe left out{% endif %}
       </div>
     </div>
     <div class="card">

@@ -316,7 +316,7 @@ class TestShopifyPaymentsDeposits:
         pot = make_txn("300.00", counterparty="Ad Spend  Pot")
         categorise()
         pot.refresh_from_db()
-        assert pot.category.name == "EXCLUDE"
+        assert pot.category.name == "Ignore"
 
     def test_shopify_inc_deposit_counts_as_a_payout_for_reconciliation(self, seeded, make_txn):
         from apps.analytics.reconciliation import is_payout

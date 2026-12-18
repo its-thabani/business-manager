@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.web import categories, mapping, pages, reconciliation, simulations, views
+from apps.web import categories, mapping, pages, reconciliation, simulations, transactions, views
 
 app_name = "web"
 
@@ -8,6 +8,7 @@ urlpatterns = [
     path("", pages.overview, name="overview"),
     path("money/", views.dashboard, name="dashboard"),
     path("money/uncategorised/", pages.uncategorised, name="uncategorised"),
+    path("money/transactions/", transactions.transactions, name="transactions"),
     path("payouts/", pages.payouts, name="payouts"),
     path("pricing/", pages.pricing, name="pricing"),
     path("shop/", pages.shop, name="shop"),

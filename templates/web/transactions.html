@@ -1,0 +1,119 @@
+{% extends "web/base.html" %}
+{% load humanize %}
+
+{% block subtitle %}Every row from the bank. Change a category and it sticks: uploads, updates and rules won't undo it.{% endblock %}
+
+{% block content %}
+  {% include "web/_period.html" %}
+
+  <form class="txn-filters" method="get" aria-label="Filter transactions">
+    {% if selected_preset == "custom" %}
+      <input type="hidden" name="start" value="{{ date_range.start|date:'Y-m-d' }}">
+      <input type="hidden" name="end" value="{{ date_range.end|date:'Y-m-d' }}">
+    {% else %}
+      <input type="hidden" name="range" value="{{ selected_preset }}">
+    {% endif %}
+    <div>
+      <label for="f-dir">Show</label>
+      <select id="f-dir" name="dir" data-autosubmit>
+        {% for key, label in directions.items %}<option value="{{ key }}"{% if key == direction %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="f-cat">Category</label>
+      <select id="f-cat" name="cat" data-autosubmit>
+        <option value="">Any category</option>
+        <option value="none"{% if cat == "none" %} selected{% endif %}>Needs a category ({{ uncategorised }})</option>
+        <option value="outside"{% if cat == "outside" %} selected{% endif %}>Not in profit</option>
+        <option value="mine"{% if cat == "mine" %} selected{% endif %}>Set by you</option>
+        {% for label, categories in groups %}
+          {% if categories %}
+            <optgroup label="{{ label }}">
+              {% for c in categories %}<option value="{{ c.pk }}"{% if cat == c.pk|stringformat:"d" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+            </optgroup>
+          {% endif %}
+        {% endfor %}
+      </select>
+    </div>
+    <div class="grow">
+      <label for="f-q">Search</label>
+      <input id="f-q" type="search" name="q" value="{{ query }}" placeholder="Name, description or amount">
+    </div>
+    <button class="btn" type="submit">Search</button>
+    {% if query or cat or direction != "all" %}<a class="btn btn-quiet" href="?{% if selected_preset == 'custom' %}start={{ date_range.start|date:'Y-m-d' }}&amp;end={{ date_range.end|date:'Y-m-d' }}{% else %}range={{ selected_preset }}{% endif %}">Clear</a>{% endif %}
+  </form>
+
+  <p class="txn-summary">
+    <strong>{{ totals.n|intcomma }}</strong> row{{ totals.n|pluralize }}
+    · <span class="pos">£{{ totals.money_in|floatformat:2|intcomma }} in</span>
+    · <span class="neg">£{{ totals.money_out|floatformat:2|intcomma }} out</span>
+    {% if totals.left_out %}· {{ totals.left_out }} not counted in profit{% endif %}
+    · <a href="?{{ request.GET.urlencode }}&amp;export=csv">Download CSV</a>
+  </p>
+
+  {% if page.object_list %}
+    <div class="table-wrap"><table class="txn-table">
+      <thead>
+        <tr><th>Date</th><th>Who</th><th class="num">Amount</th><th>Category</th><th>Counts as</th></tr>
+      </thead>
+      <tbody>
+        {% for txn in page.object_list %}
+          <tr id="t{{ txn.pk }}" class="{% if txn.outside %}outside{% endif %}">
+            <td class="nowrap">{{ txn.occurred_on|date:"j M Y" }}</td>
+            <td>
+              {{ txn.display_name }}
+              {% if txn.description and txn.description != txn.counterparty %}<span class="sub">{{ txn.description|truncatechars:70 }}</span>{% endif %}
+            </td>
+            <td class="num nowrap {% if txn.amount < 0 %}neg{% else %}pos{% endif %}">{% if txn.amount < 0 %}−{% else %}+{% endif %}£{{ txn.amount|floatformat:2|cut:"-"|intcomma }}</td>
+            <td>
+              <form class="cat-form" method="post" action="?{{ post_query }}">{% csrf_token %}
+                <input type="hidden" name="txn_id" value="{{ txn.pk }}">
+                <label class="sr-only" for="cat-{{ txn.pk }}">Category for {{ txn.display_name }}</label>
+                <select id="cat-{{ txn.pk }}" name="category" data-autosubmit>
+                  <option value=""{% if not txn.category %} selected{% endif %}>Needs a category</option>
+                  {% for label, categories in groups %}
+                    {% if categories %}
+                      <optgroup label="{{ label }}">
+                        {% for c in categories %}<option value="{{ c.pk }}"{% if c.pk == txn.category_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                      </optgroup>
+                    {% endif %}
+                  {% endfor %}
+                  {% if txn.is_category_locked %}<option value="auto">↺ Let the rules decide</option>{% endif %}
+                </select>
+                <noscript><button class="btn btn-small" type="submit">Save</button></noscript>
+              </form>
+              <span class="setby">
+                {% if txn.category_source == "MANUAL" %}<span title="Set by you. Uploads and rules won't change it.">🔒 Set by you</span>
+                {% elif txn.category_source == "RULE" %}<span title="{{ txn.matched_rule|default:'A rule' }}">By a rule</span>
+                {% elif txn.category_source == "IMPORTED" %}From the spreadsheet
+                {% endif %}
+              </span>
+            </td>
+            <td class="muted small">{{ txn.counts_as }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+
+    {% if page.has_other_pages %}
+      <nav class="pager" aria-label="Pages">
+        {% if page.has_previous %}<a class="btn btn-small" href="?{{ keep_query }}&amp;page={{ page.previous_page_number }}">← Newer</a>{% endif %}
+        <span class="muted small">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn btn-small" href="?{{ keep_query }}&amp;page={{ page.next_page_number }}">Older →</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="oknote">No bank rows match.</div>
+  {% endif %}
+
+  <details class="explainer">
+    <summary>How categories count</summary>
+    <ul>
+      <li><strong>Sales, cost of sales and running costs</strong> make up profit.</li>
+      <li><strong>Owner pay and giving</strong> (Salary, Tithe) are not part of profit. They are shown separately as what you took out.</li>
+      <li><strong>Between my accounts</strong> is money moved to or from your own savings, investment or personal accounts. Not in profit.</li>
+      <li><strong>Ignore</strong> is for money that isn't the business's, or that went out and came back. Not in profit.</li>
+      <li>A row you set shows 🔒. To file similar rows automatically, add a rule on <a href="/categories/">Categories</a>.</li>
+    </ul>
+  </details>
+{% endblock %}

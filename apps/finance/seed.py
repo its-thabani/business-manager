@@ -213,9 +213,18 @@ CATEGORIES: tuple[CategorySeed, ...] = (
         sort_order=50,
     ),
     CategorySeed(
-        "EXCLUDE",
+        "Between my accounts",
+        CategoryKind.TRANSFER,
+        "Money moved to or from your own savings, investment or personal accounts and pots. "
+        "Not income or spending.",
+        colour="#94A3B8",
+        sort_order=49,
+    ),
+    # Called "EXCLUDE" in the spreadsheet; ``legacy_name`` keeps that mapping.
+    CategorySeed(
+        "Ignore",
         CategoryKind.EXCLUDED,
-        "Deliberately excluded from all reporting, e.g. personal items and loans",
+        "Not business money, or money that went out and came back. Left out of profit.",
         legacy_name="EXCLUDE",
         colour="#CBD5E1",
         sort_order=51,
@@ -263,15 +272,15 @@ LEGACY_RULES: tuple[RuleSeed, ...] = (
     RuleSeed("LAURA JANE", "Salary"),
     RuleSeed("Adobe", "Software"),
     RuleSeed("WAGES", "Salary"),
-    RuleSeed("Asikara", "EXCLUDE"),
+    RuleSeed("Asikara", "Ignore"),
     RuleSeed("THABANI SIBANDA", "Salary"),
     RuleSeed("Side hustle", "Salary"),
     RuleSeed("Work", "Salary"),
     RuleSeed("Laura Sibanda", "Salary"),
-    RuleSeed("P H Travel Ltd", "EXCLUDE"),
-    RuleSeed("Loan", "EXCLUDE"),
-    RuleSeed("Zim Travel", "EXCLUDE"),
-    RuleSeed("Reserve Pot", "EXCLUDE"),
+    RuleSeed("P H Travel Ltd", "Ignore"),
+    RuleSeed("Loan", "Ignore"),
+    RuleSeed("Zim Travel", "Ignore"),
+    RuleSeed("Reserve Pot", "Ignore"),
     RuleSeed("Shopify", "Store Hosting"),
     RuleSeed("Namecheap", "Store Hosting"),
 )
@@ -327,7 +336,7 @@ ADDED_RULES: tuple[RuleSeed, ...] = (
     # between pots, like the ported "Reserve Pot" rule.
     RuleSeed(
         "Pot",
-        "EXCLUDE",
+        "Ignore",
         name="ADDED — Monzo pot transfer is your own money moving",
         match_type=MatchType.ENDS_WITH,
         match_field=MatchField.COUNTERPARTY,

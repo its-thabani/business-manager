@@ -264,10 +264,11 @@ class TestOverview:
         row = make_txn("50.00", counterparty="Market stall")
         sales = category_by_name("Income")
 
-        page = client.get("/money/uncategorised/")
-        assert b"Money in" in page.content and b"Market stall" in page.content
+        page = client.get("/money/uncategorised/", follow=True)
+        assert page.redirect_chain[-1][0] == "/money/transactions/?cat=none&range=all"
+        assert b"Market stall" in page.content and b"Needs a category" in page.content
 
-        client.post("/money/uncategorised/", {"txn_id": row.pk, "category": sales.pk})
+        client.post("/money/transactions/?cat=none&range=all", {"txn_id": row.pk, "category": sales.pk})
         row.refresh_from_db()
         assert row.category == sales
         assert row.is_category_locked
@@ -375,7 +376,7 @@ class TestCache:
         from apps.integrations.models import DataStamp
 
         row = make_txn("50.00", counterparty="Someone")
-        client.post("/money/uncategorised/", {"txn_id": row.pk, "category": category_by_name("Income").pk})
+        client.post("/money/transactions/", {"txn_id": row.pk, "category": category_by_name("Income").pk})
         assert DataStamp.objects.get(pk=1).value >= 0
 
 

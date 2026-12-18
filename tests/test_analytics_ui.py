@@ -67,7 +67,7 @@ def test_cash_dashboard_includes_the_monthly_chart(client, make_txn, category_by
     assert b"Month by month" in response.content
     assert b'id="months-chart"' in response.content
     assert b"Where the money went" in response.content
-    assert b"before salary and tithe" in response.content
+    assert b"before owner pay and tithe" in response.content
 
 
 def test_cash_dashboard_can_include_salary_and_tithe(client, make_txn, category_by_name):
@@ -78,15 +78,15 @@ def test_cash_dashboard_can_include_salary_and_tithe(client, make_txn, category_
     shown = client.get("/money/?range=all&drawings=1")
 
     assert hidden.status_code == shown.status_code == 200
-    assert b"not counting salary and tithe" in hidden.content
-    assert b"After salary &amp; tithe" in hidden.content
-    assert b"including salary and tithe" in shown.content
+    assert b"not counting owner pay and tithe" in hidden.content
+    assert b"After owner pay &amp; tithe" in hidden.content
+    assert b"including owner pay and tithe" in shown.content
 
 
 def test_cash_and_expenses_never_name_an_excluded_category(client, make_txn, category_by_name):
     make_txn("40.00", category=category_by_name("Shopify Payout"), counterparty="Stripe")
     make_txn("-12.00", category=category_by_name("Apparel"), counterparty="Inkthreadable")
-    make_txn("-500.00", category=category_by_name("EXCLUDE"), counterparty="Personal")
+    make_txn("-500.00", category=category_by_name("Ignore"), counterparty="Personal")
     make_txn("-80.00", category=category_by_name("Account Migration"), counterparty="Transfer")
 
     cash = client.get("/?range=all")

@@ -39,7 +39,7 @@ def books(seeded, make_txn):
     make_txn("-20.00", counterparty="Tithe", category=c("Tithe"), when=date(2026, 6, 9))
     # Outside the profit and loss entirely.
     make_txn("-2000.00", counterparty="Sole Trader Transfer", category=c("Account Migration"), when=date(2026, 6, 10))
-    make_txn("-500.00", counterparty="Personal Loan", category=c("EXCLUDE"), when=date(2026, 6, 11))
+    make_txn("-500.00", counterparty="Personal Loan", category=c("Ignore"), when=date(2026, 6, 11))
 
 
 @pytest.mark.django_db
@@ -183,7 +183,7 @@ class TestBreakdownsAndSeries:
 
     def test_breakdown_never_mentions_excluded_or_transfer_categories(self, books):
         names = {r["name"] for r in category_breakdown(BankTransaction.objects.in_range(JUNE))}
-        assert "EXCLUDE" not in names
+        assert "Ignore" not in names
         assert "Account Migration" not in names
         assert "Shopify Payout" in names
 
@@ -194,7 +194,7 @@ class TestBreakdownsAndSeries:
         assert analysis.count == 6
         assert "Apparel" in names
         assert "Salary" in names
-        assert "EXCLUDE" not in names
+        assert "Ignore" not in names
         hidden = expense_analysis(JUNE, include_drawings=False)
         assert hidden.total == Decimal("265.00")
         assert all(txn.category.name != "Salary" for txn in hidden.transactions)

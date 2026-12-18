@@ -35,7 +35,7 @@ import openpyxl
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Sum
 
-from apps.analytics.cashflow import LEGACY_EXCLUDED_LABELS, Mode, compute_cash_metrics
+from apps.analytics.cashflow import Mode, compute_cash_metrics, legacy_excluded
 from apps.core.money import ZERO, fmt, quantise, to_decimal
 from apps.core.periods import DateRange
 from apps.finance.categorisation import find_matching_rule
@@ -603,7 +603,7 @@ class Command(BaseCommand):
         credits = (
             BankTransaction.objects.in_range(date_range)
             .filter(amount__gt=0)
-            .exclude(category__name__in=LEGACY_EXCLUDED_LABELS)
+            .exclude(legacy_excluded())
             .exclude(category__kind=CategoryKind.REVENUE)
             .select_related("category")
             .order_by("-amount")

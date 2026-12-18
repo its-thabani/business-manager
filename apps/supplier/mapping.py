@@ -23,7 +23,7 @@ from decimal import Decimal
 from django.db.models import QuerySet
 
 from apps.catalog.models import Product, ProductVariant, normalise_size
-from apps.core.money import ZERO, to_decimal
+from apps.core.money import to_decimal
 from apps.supplier.models import (
     MappingConfidence,
     ProductMapping,

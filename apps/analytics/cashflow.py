@@ -38,8 +38,19 @@ from apps.core.money import ZERO, margin_pct, quantise
 from apps.core.periods import DateRange
 from apps.finance.models import BankTransaction, CategoryKind
 
-# Category *names* the spreadsheet filtered out by name rather than by meaning.
+# Category labels the spreadsheet filtered out by name rather than by meaning.
+# Matched on ``legacy_name`` too, so renaming "EXCLUDE" to "Ignore" in the app
+# keeps the spreadsheet comparison intact.
 LEGACY_EXCLUDED_LABELS = ("Account Migration", "EXCLUDE")
+
+
+def legacy_excluded() -> Q:
+    """Rows the spreadsheet left out: its two labels, plus anything filed outside profit."""
+    return (
+        Q(category__name__in=LEGACY_EXCLUDED_LABELS)
+        | Q(category__legacy_name__in=LEGACY_EXCLUDED_LABELS)
+        | Q(category__kind__in=CategoryKind.outside_pnl())
+    )
 
 
 class Mode:
@@ -202,7 +213,7 @@ def _compute_standard(base: QuerySet, metrics: CashMetrics) -> CashMetrics:
 
 def _compute_legacy(base: QuerySet, metrics: CashMetrics) -> CashMetrics:
     """Reproduce the spreadsheet: sign decides revenue vs expense."""
-    included = base.exclude(category__name__in=LEGACY_EXCLUDED_LABELS)
+    included = base.exclude(legacy_excluded())
 
     metrics.revenue = _sum(included, Q(amount__gt=0))
     # Everything negative is an expense, allocated to the buckets the spreadsheet
@@ -220,7 +231,7 @@ def _compute_legacy(base: QuerySet, metrics: CashMetrics) -> CashMetrics:
     uncategorised = base.filter(category__isnull=True).aggregate(n=Count("pk"), total=Sum("amount"))
     metrics.uncategorised_count = uncategorised["n"] or 0
     metrics.uncategorised_value = quantise(uncategorised["total"]) if uncategorised["total"] else ZERO
-    metrics.excluded_count = base.filter(category__name__in=LEGACY_EXCLUDED_LABELS).count()
+    metrics.excluded_count = base.filter(legacy_excluded()).count()
     metrics.by_category = category_breakdown(base)
     return metrics
 
@@ -403,7 +414,7 @@ def classification_differences(
     from apps.finance.models import BankTransaction
 
     base = (queryset if queryset is not None else BankTransaction.objects.all()).in_range(date_range)
-    included = base.exclude(category__name__in=LEGACY_EXCLUDED_LABELS).exclude(category__isnull=True)
+    included = base.exclude(legacy_excluded()).exclude(category__isnull=True)
     out: list[ClassificationDifference] = []
 
     for txn in included.filter(amount__gt=0).exclude(category__kind=CategoryKind.REVENUE).select_related("category"):

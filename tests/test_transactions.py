@@ -1,0 +1,170 @@
+"""The Transactions page, the Ignore / Between my accounts categories, and the health strip."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from apps.analytics.cashflow import Mode, compute_cash_metrics
+from apps.analytics.overview import Health, build_health
+from apps.core.periods import DateRange
+from apps.finance.categorisation import categorise
+from apps.finance.importers import import_monzo_csv
+from apps.finance.models import BankTransaction, CategorySource
+
+YEAR = DateRange(date(2026, 1, 1), date(2026, 12, 31))
+
+HEADER = (
+    "Transaction ID,Date,Time,Type,Name,Emoji,Category,Amount,Currency,Local amount,"
+    "Local currency,Notes and #tags,Address,Receipt,Description,Category split,"
+    "Money Out,Money In,Balance,Balance currency\n"
+)
+TRANSFER_ROW = (
+    "mm_transfer_1,01/11/2026,09:00:00,Faster payment,A Friend,,Transfers,-500.00,GBP,"
+    "-500.00,GBP,,,,Salary,,-500.00,,1000.00,GBP"
+)
+
+
+@pytest.mark.django_db
+class TestCategoriesOutsideProfit:
+    def test_ignore_and_between_accounts_exist_and_stay_out_of_profit(self, seeded, make_txn, category_by_name):
+        make_txn("100.00", category=category_by_name("Shopify Payout"), when=date(2026, 3, 1))
+        make_txn("-40.00", category=category_by_name("Apparel"), when=date(2026, 3, 2))
+        before = compute_cash_metrics(YEAR, mode=Mode.STANDARD).net_profit_excluding_distributions
+
+        make_txn("-2000.00", category=category_by_name("Ignore"), when=date(2026, 3, 3))
+        make_txn("2000.20", category=category_by_name("Ignore"), when=date(2026, 3, 4))
+        make_txn("-9000.00", category=category_by_name("Between my accounts"), when=date(2026, 3, 5))
+
+        after = compute_cash_metrics(YEAR, mode=Mode.STANDARD)
+        assert after.net_profit_excluding_distributions == before == Decimal("60.00")
+        assert after.net_profit == Decimal("60.00")
+
+    def test_tithe_is_not_part_of_profit(self, seeded, make_txn, category_by_name):
+        make_txn("100.00", category=category_by_name("Shopify Payout"), when=date(2026, 3, 1))
+        make_txn("-10.00", category=category_by_name("Tithe"), when=date(2026, 3, 2))
+        metrics = compute_cash_metrics(YEAR, mode=Mode.STANDARD)
+        assert metrics.net_profit_excluding_distributions == Decimal("100.00")
+        assert metrics.distributions == Decimal("10.00")
+
+    def test_spreadsheet_comparison_still_leaves_out_ignore(self, seeded, make_txn, category_by_name):
+        make_txn("100.00", category=category_by_name("Income"), when=date(2026, 3, 1))
+        make_txn("-500.00", category=category_by_name("Ignore"), when=date(2026, 3, 2))
+        make_txn("-300.00", category=category_by_name("Between my accounts"), when=date(2026, 3, 2))
+        legacy = compute_cash_metrics(YEAR, mode=Mode.LEGACY)
+        assert legacy.revenue == Decimal("100.00")
+        assert legacy.operating_expenses == Decimal("0.00")
+
+
+@pytest.mark.django_db
+class TestTransactionsPage:
+    def test_lists_money_in_and_out(self, client, seeded, make_txn, category_by_name):
+        make_txn("25.00", counterparty="Market stall", when=date(2026, 5, 1))
+        make_txn("-12.00", counterparty="Canva", category=category_by_name("Software"), when=date(2026, 5, 2))
+        page = client.get("/money/transactions/?range=all")
+        assert page.status_code == 200
+        assert b"Market stall" in page.content and b"Canva" in page.content
+
+    def test_filters(self, client, seeded, make_txn, category_by_name):
+        make_txn("25.00", counterparty="Market stall", when=date(2026, 5, 1))
+        make_txn("-12.00", counterparty="Canva", category=category_by_name("Software"), when=date(2026, 5, 2))
+        make_txn("-9.00", counterparty="Savings", category=category_by_name("Between my accounts"), when=date(2026, 5, 3))
+
+        assert b"Canva" not in client.get("/money/transactions/?range=all&dir=in").content
+        assert b"Market stall" not in client.get("/money/transactions/?range=all&dir=out").content
+        none = client.get("/money/transactions/?range=all&cat=none").content
+        assert b"Market stall" in none and b"Canva" not in none
+        outside = client.get("/money/transactions/?range=all&cat=outside").content
+        assert b"Savings" in outside and b"Canva" not in outside
+        by_amount = client.get("/money/transactions/?range=all&q=12.00").content
+        assert b"Canva" in by_amount and b"Market stall" not in by_amount
+
+    def test_csv(self, client, seeded, make_txn):
+        make_txn("-12.00", counterparty="Canva", when=date(2026, 5, 2))
+        response = client.get("/money/transactions/?range=all&export=csv")
+        assert response["Content-Type"].startswith("text/csv")
+        assert b"Canva" in response.content
+
+    def test_choosing_a_category_locks_it(self, client, seeded, make_txn, category_by_name):
+        row = make_txn("-2000.00", counterparty="Someone", description="Salary", when=date(2026, 11, 24))
+        ignore = category_by_name("Ignore")
+        response = client.post("/money/transactions/?range=all", {"txn_id": row.pk, "category": ignore.pk})
+        assert response.status_code == 302 and response["Location"].endswith(f"#t{row.pk}")
+        row.refresh_from_db()
+        assert row.category == ignore
+        assert row.is_category_locked and row.category_source == CategorySource.MANUAL
+
+    def test_let_the_rules_decide_unlocks(self, client, seeded, make_txn, category_by_name):
+        row = make_txn("-30.00", counterparty="Facebook", when=date(2026, 6, 1))
+        row.set_manual_category(category_by_name("Ignore"))
+        client.post("/money/transactions/", {"txn_id": row.pk, "category": "auto"})
+        row.refresh_from_db()
+        assert not row.is_category_locked
+        assert row.category == category_by_name("Marketing")
+        assert row.category_source == CategorySource.RULE
+
+    def test_old_needs_a_category_address_redirects(self, client, seeded):
+        response = client.get("/money/uncategorised/")
+        assert response.status_code == 302
+        assert response["Location"] == "/money/transactions/?cat=none&range=all"
+
+
+@pytest.mark.django_db
+class TestCorrectionsSurvive:
+    def test_rules_and_reupload_keep_a_hand_set_category(self, tmp_path, seeded, account, category_by_name):
+        path = tmp_path / "monzo.csv"
+        path.write_text(HEADER + TRANSFER_ROW + "\n", encoding="utf-8")
+        import_monzo_csv(path, account=account)
+        row = BankTransaction.objects.get(external_id="mm_transfer_1")
+        between = category_by_name("Between my accounts")
+        row.set_manual_category(between)
+
+        categorise()
+        report = import_monzo_csv(path, account=account)
+
+        assert report.created == 0
+        row.refresh_from_db()
+        assert row.category == between and row.is_category_locked
+
+
+class TestHealth:
+    def test_break_even_rounds_up(self):
+        health = Health(orders_per_month=Decimal("10.5"), kept_per_order=Decimal("19.00"),
+                        running_costs_per_month=Decimal("125.00"))
+        assert health.break_even_orders == 7
+        assert health.break_even_status == "good"
+        assert health.left_after_running_costs == Decimal("74.50")
+
+    def test_not_covered(self):
+        health = Health(orders_per_month=Decimal("5"), kept_per_order=Decimal("19.00"),
+                        running_costs_per_month=Decimal("125.00"))
+        assert health.break_even_status == "critical"
+        assert health.left_after_running_costs < 0
+
+    def test_orders_trend(self):
+        assert Health(orders_per_month=Decimal("10"), orders_per_month_last_year=Decimal("25")).orders_status == "critical"
+        assert Health(orders_per_month=Decimal("22"), orders_per_month_last_year=Decimal("25")).orders_status == "neutral"
+        assert Health(orders_per_month=Decimal("30"), orders_per_month_last_year=Decimal("25")).orders_status == "good"
+        assert Health(orders_per_month=Decimal("10")).orders_change_pct is None
+
+    @pytest.mark.django_db
+    def test_build_health_from_data(self, seeded, make_txn, category_by_name, make_product, make_order):
+        make_txn("-120.00", category=category_by_name("Software"), when=date(2026, 3, 1))
+        make_txn("-120.00", category=category_by_name("Software"), when=date(2026, 4, 1))
+        product = make_product()
+        variant = product.variants.first()
+        make_order(lines=[(variant, 1, "20.00")], when=date(2026, 3, 10))
+        make_order(lines=[(variant, 1, "20.00")], when=date(2026, 4, 10))
+        span = DateRange(date(2026, 3, 1), date(2026, 4, 30))
+        bank = compute_cash_metrics(span, mode=Mode.STANDARD)
+        from apps.analytics.profitability import compute_order_profits
+
+        health = build_health(span, bank, compute_order_profits(span), today=date(2026, 5, 1),
+                              last_bank_date=date(2026, 4, 30))
+        # Counted from the first sale (10 Mar), not the start of the range.
+        assert health.orders_per_month == Decimal("1.2")
+        assert health.running_costs_per_month == Decimal("119.76")
+        assert health.orders_per_month_last_year is None
+        assert len(health.orders_by_month) == 12

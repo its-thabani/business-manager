@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.analytics.cache import remember
 from apps.analytics.margins import margin_report
-from apps.analytics.overview import build_overview, uncategorised_split
+from apps.analytics.overview import build_overview
 from apps.analytics.payouts import link_by_hand, match_payouts, nearby_deposits, payout_report
 from apps.analytics.shop import shop_snapshot
 from apps.core.periods import PRESETS, requested_range
@@ -57,6 +57,17 @@ def overview(request):
         ],
         xLabel="Month",
     )
+    order_months = data.health.orders_by_month
+    orders_chart = chart_spec(
+        "line",
+        labels=[m["label"] for m in order_months],
+        series=[
+            {"label": "Orders", "values": [m["orders"] for m in order_months], "kind": "line"},
+            {"label": "Same month a year before", "values": [m["year_before"] for m in order_months], "kind": "line"},
+        ],
+        fmt="int",
+        xLabel="Month",
+    )
     return render(
         request,
         "web/overview.html",
@@ -67,6 +78,7 @@ def overview(request):
             "selected_preset": preset,
             "o": data,
             "chart": chart,
+            "orders_chart": orders_chart,
             "pricing": pricing_report,
         },
     )
@@ -317,6 +329,7 @@ def shop(request):
 
 
 def uncategorised(request):
+    """Old address for "Needs a category": now a filter on Transactions."""
     if request.method == "POST":
         txn = get_object_or_404(BankTransaction, pk=request.POST.get("txn_id"))
         raw = (request.POST.get("category") or "").strip()
@@ -324,24 +337,7 @@ def uncategorised(request):
             category = get_object_or_404(Category, pk=raw, is_active=True)
             txn.set_manual_category(category)
             messages.success(request, f"{txn.display_name} is now {category.name}. Rules will not change it.")
-        query = request.GET.urlencode()
-        return redirect(f"{request.path}?{query}" if query else request.path)
-
-    rows = list(
-        BankTransaction.objects.filter(category__isnull=True).select_related("account").order_by("-occurred_on", "pk")
-    )
-    choices = list(Category.objects.filter(is_active=True).order_by("sort_order", "name"))
-    return render(
-        request,
-        "web/uncategorised.html",
-        {
-            "nav": "uncategorised",
-            "rows_in": [r for r in rows if r.amount > 0],
-            "rows_out": [r for r in rows if r.amount <= 0],
-            "split": uncategorised_split(),
-            "choices": choices,
-        },
-    )
+    return redirect("/money/transactions/?cat=none&range=all")
 
 
 def refresh_now(request):

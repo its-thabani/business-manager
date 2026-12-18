@@ -41,7 +41,7 @@ Rows already in the app are skipped. Categories you set by hand are kept. The Ov
 ## Each month (about 10 minutes)
 
 1. Upload the latest Monzo CSV on **Settings → Data & sync**.
-2. Open **Overview** and work through **To do**.
+2. Open **Overview** and work through **To do**. **Bank rows without a category** opens Transactions filtered to those rows.
 3. Glance at **Pricing → Needs a look** after changing prices or blanks.
 4. Download any table you want to keep (**Download this table (CSV)** on most pages).
 
@@ -63,9 +63,16 @@ Shopify started on **16 July 2025** (order #1001). Bank rows before that are fro
 
 **What it is for:** the first page. Did I make money, what needs doing, and what's worth knowing.
 
-- **Profit**, big: money in from sales minus money out on running the shop, before your salary and tithe, from Monzo. The sentence underneath says how much came in and went out, and how it compares with last year. Profit after salary and tithe is in the small print.
-- **Shopify sales**, **kept from those sales** (after printing, postage and card fees), **shop visits** and **how many products are priced at your markup**. Each tile opens its page.
-- **Last 12 months**: blue bars are money in, orange bars are money out, and the green line is profit. Hover for figures, or press **Show as table**. A month the bank hasn't reached yet (no Monzo upload) is left blank, not shown as £0.
+- **Profit**, big: money in from sales minus money out on running the shop, from Monzo. Owner pay and tithe are **not** part of profit. The line underneath says how much came in and went out, and how it compares with last year.
+- On the right: **Shopify sales**, what you **kept** after printing, postage and card fees, what was left **after owner pay and tithe**, and the date the bank figures run to.
+- **Is the shop paying its way?** Five figures:
+  - **Orders a month**, compared with the same dates last year (counted from the first Shopify sale, 16 July 2025).
+  - **Kept per order** after printing, postage and card fees.
+  - **Running costs a month** from the bank: software, hosting, ads and the like.
+  - **Orders to cover running costs**: running costs ÷ kept per order, rounded up. *Covered* means you average at least a quarter more than that; *Only just covered* means you're close; *Not covered* means the orders don't pay the running costs.
+  - **Money in Monzo**: the balance on the latest bank row (main account, not pots).
+- **Money in and out, last 12 months**: blue bars are money in, orange bars are money out, and the green line is profit. Hover for figures, or press **Show as table**. A month the bank hasn't reached yet (no Monzo upload) is left blank, not shown as £0.
+- **Orders a month**: paid orders in each complete month, against the same month a year before.
 - **To do**: only things that need you, such as an old bank upload, rows with no category, a payout not found in the bank, products priced below your markup, or costs in Shopify that look out of date. Each has a button to the fix. When nothing needs doing it says **All caught up**.
 - **Worth knowing**: three to five plain findings with numbers: best seller and what you kept on each, what free orders cost, card fees, visitors, and what pricing to your markup would have earned.
 
@@ -78,7 +85,7 @@ Shopify started on **16 July 2025** (order #1001). Bank rows before that are fro
 **What it is for:** the full bank picture (the old Finance Dashboard).
 
 - **Money in**, **Money out**, **Profit** and **Card fees**. Profit also says how many pence of every £1 you keep.
-- **Before / After salary & tithe** switches whether your drawings count.
+- **Profit / After owner pay & tithe** switches the view. Profit never includes owner pay or tithe; the second view shows what was left after them.
 - **Month by month** chart (money in, money out, profit line).
 - **Where the money went**: spending only, biggest first. Sales are not in this chart.
 - **Profit and loss** table, and **Every category** (press to open).
@@ -86,9 +93,23 @@ Shopify started on **16 July 2025** (order #1001). Bank rows before that are fro
 
 Card fees show £0 in the P&L because Shopify takes them before the money reaches Monzo. The **Card fees** tile shows the real figure from Shopify payouts.
 
-### Expenses
+### Transactions
 
-Every true outgoing in a period, by category and row. **Override** a row's category if a rule got it wrong; that choice sticks. The **Needs a category** tab lists every bank row with no category, money **in** as well as out, with a drop-down to choose one. No Admin needed.
+**What it is for:** checking and correcting any bank row. The bank is the source of truth for profit, so this is where a wrong figure gets fixed.
+
+- Every Monzo row, money **in** and **out**, newest first, 100 to a page.
+- Filter by **Show** (in and out, money in, money out), **Category** (including *Needs a category*, *Not in profit* and *Set by you*) and **Search** (name, description or an amount such as `2000`).
+- Change a row's **Category** from its drop-down and it saves straight away. The row shows 🔒 **Set by you**: a new Monzo upload, **Update now** or **Apply rules** will never change it.
+- **↺ Let the rules decide** (in the drop-down of a row you set) hands it back to the rules.
+- **Counts as** says how the row affects profit: Sales, Cost of sales, Running cost, Owner pay or giving (not in profit) or Not in profit.
+
+Categories that are **not** part of profit:
+
+- **Salary** and **Tithe**: money you take out or give. Shown separately, never in profit.
+- **Between my accounts**: money moved to or from your own savings, investment or personal accounts and pots.
+- **Ignore**: money that isn't the business's, or that went out and came back (for example a payment that was returned). It was called EXCLUDE in the spreadsheet.
+
+The **Spending by category** tab is the old Expenses page: every outgoing in a period, grouped by category.
 
 ### Shopify payouts
 
@@ -464,7 +485,9 @@ Do not map those tees onto a hoodie or a Stanley/Stella Rocker just because that
 Rules that file Monzo rows into categories. The lowest priority number is tried first and the first match wins. **Apply rules** never changes a row you categorised by hand, and edits you make to rules are kept. Two rules were added in December 2026:
 
 - Money **in** from “SHOPIFY INC” is a **Shopify Payout**. Since September 2026 Shopify Payments deposits arrive under that name instead of Stripe. They had been filed as Store Hosting.
-- Monzo **pot** transfers (for example “Ad Spend Pot”) are your own money moving, so they are excluded.
+- Monzo **pot** transfers (for example “Ad Spend Pot”) are your own money moving, so they are filed as **Ignore**.
+
+To fix a single row, use **Transactions** instead of a rule.
 
 ---
 

@@ -165,10 +165,10 @@ def dashboard(request):
         ("Contribution profit", metrics.contribution_profit),
         ("Operating expenses", metrics.operating_expenses),
         ("Operating profit", metrics.operating_profit),
-        ("Expenses (exc. salary & tithe)", metrics.total_expenses_excluding_distributions),
-        ("Profit (exc. salary & tithe)", metrics.net_profit_excluding_distributions),
-        ("Owner distributions", metrics.distributions),
-        ("Net profit", metrics.net_profit),
+        ("Total costs", metrics.total_expenses_excluding_distributions),
+        ("Profit", metrics.net_profit_excluding_distributions),
+        ("Owner pay & tithe (not part of profit)", metrics.distributions),
+        ("Left after owner pay & tithe", metrics.net_profit),
     ]
 
     displayed_profit = metrics.net_profit if include_drawings else metrics.net_profit_excluding_distributions
