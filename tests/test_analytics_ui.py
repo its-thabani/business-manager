@@ -95,76 +95,63 @@ def test_cash_and_expenses_never_name_an_excluded_category(client, make_txn, cat
     assert cash.status_code == spend.status_code == 200
     assert b"EXCLUDE" not in cash.content
     assert b"Account Migration" not in cash.content
-    assert b"EXCLUDE" not in spend.content
     assert b"Account Migration" not in spend.content
     assert b"Apparel" in spend.content
-    assert b"Inkthreadable" in spend.content
-    assert b"Personal" not in spend.content
+    assert spend.context["analysis"].total == Decimal("12.00")
 
 
-def test_expenses_page_lists_every_reportable_outgoing(client, make_txn, category_by_name):
+def test_expenses_page_summarises_spending_without_owner_pay(client, make_txn, category_by_name):
     make_txn("-25.00", category=category_by_name("Store Hosting"), counterparty="Shopify")
     make_txn("-50.00", category=category_by_name("Salary"), counterparty="Wages")
+    make_txn("-10.00", category=category_by_name("Tithe"), counterparty="Church")
     make_txn("-29.99", category=category_by_name("Sales Refund"), counterparty="Customer")
 
-    shown = client.get("/expenses/?range=all")
-    hidden = client.get("/expenses/?range=all&drawings=0")
+    running = client.get("/expenses/?range=all")
+    everything = client.get("/expenses/?range=all&drawings=1")
 
-    assert shown.status_code == hidden.status_code == 200
-    assert b"True expenses" in shown.content
-    assert b"Shopify" in shown.content
-    assert b"Wages" in shown.content
-    assert b"Wages" not in hidden.content
-    assert b"reduce sales" in shown.content
-    assert b"Override" in shown.content
-    assert b"Save override" not in shown.content
-    assert b'name="category"' not in shown.content
-    assert b"Customer" in shown.content
+    assert running.status_code == everything.status_code == 200
+    assert running.context["analysis"].total == Decimal("25.00")
+    assert everything.context["analysis"].total == Decimal("85.00")
+    names = [row["label"] for row in running.context["spend_chart"]["rows"]]
+    assert names == ["Store Hosting"]
+    assert b"Where the money went" in running.content
+    assert b"reduce sales" in running.content
 
 
-def test_expenses_page_can_override_a_row_category(client, make_txn, category_by_name):
-    txn = make_txn("-1.81", category=category_by_name("Expenditure"), counterparty="HMRC")
-    tax = category_by_name("Tax")
+def test_expenses_categories_link_to_their_transactions(client, make_txn, category_by_name):
+    hosting = category_by_name("Store Hosting")
+    make_txn("-25.00", category=hosting, counterparty="Shopify")
 
-    editing = client.get(f"/expenses/?range=all&override={txn.pk}")
-    assert editing.status_code == 200
-    assert b"Save override" in editing.content
-    assert b'name="category"' in editing.content
+    page = client.get("/expenses/?range=all")
 
-    response = client.post(
-        "/expenses/?range=all",
-        {"action": "override_category", "txn_id": str(txn.pk), "category": str(tax.pk)},
-    )
-
-    assert response.status_code == 302
-    txn.refresh_from_db()
-    assert txn.category_id == tax.pk
-    assert txn.category_source == CategorySource.MANUAL
-    assert txn.is_category_locked is True
-
-    listed = client.get("/expenses/?range=all")
-    assert b"HMRC" in listed.content
-    assert b"overridden" in listed.content
+    href = f"/money/transactions/?range=all&amp;dir=out&amp;cat={hosting.pk}".encode()
+    assert href in page.content
+    # Rows and their categories are changed on Transactions, not here.
+    assert b'name="category"' not in page.content
 
 
-def test_overriding_to_a_refund_keeps_the_row_on_expenses(client, make_txn, category_by_name):
-    txn = make_txn(
-        "-20.00",
-        category=category_by_name("Expenditure"),
-        counterparty="Nadia st valle-salmon",
-    )
+def test_expenses_spending_by_month_adds_up_to_the_total(client, make_txn, category_by_name):
+    make_txn("-25.00", category=category_by_name("Store Hosting"), when=date(2026, 3, 5))
+    make_txn("-10.00", category=category_by_name("Software"), when=date(2026, 4, 5))
+
+    page = client.get("/expenses/?start=2026-03-01&end=2026-04-30")
+
+    values = page.context["month_chart"]["series"][0]["values"]
+    assert values == [25.0, 10.0]
+
+
+def test_a_refund_filed_on_transactions_reduces_sales(client, make_txn, category_by_name):
+    txn = make_txn("-20.00", category=category_by_name("Expenditure"), counterparty="A customer")
     refund = category_by_name("Sales Refund")
 
     response = client.post(
-        "/expenses/?range=all",
-        {"action": "override_category", "txn_id": str(txn.pk), "category": str(refund.pk)},
+        "/money/transactions/?range=all",
+        {"txn_id": str(txn.pk), "category": str(refund.pk)},
         follow=True,
     )
 
     assert response.status_code == 200
-    assert b"Nadia st valle-salmon" in response.content
-    assert b"Sales Refund" in response.content
-    assert b"reduces sales" in response.content
+    assert b"Refund \xc2\xb7 reduces sales" in response.content
     txn.refresh_from_db()
     assert txn.category_id == refund.pk
     assert txn.is_category_locked is True

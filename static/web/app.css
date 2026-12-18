@@ -431,3 +431,6 @@ tr:target td { background: #fff8e1; }
   .txn-table .cat-form select { max-width: none; width: 100%; padding: .45rem .5rem; font-size: .95rem; }
   .txn-table .setby { display: inline; margin-left: .3rem; }
 }
+
+a.card { text-decoration: none; color: inherit; display: block; }
+a.card:hover { border-color: var(--line-strong); }

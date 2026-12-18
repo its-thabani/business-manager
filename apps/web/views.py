@@ -244,81 +244,75 @@ def dashboard(request):
 
 
 def expenses(request):
-    """True expenses for a period: every reportable outgoing, by category and row."""
-    if request.method == "POST" and request.POST.get("action") == "override_category":
-        txn = get_object_or_404(BankTransaction, pk=request.POST.get("txn_id"))
-        raw_category = (request.POST.get("category") or "").strip()
-        if raw_category:
-            category = get_object_or_404(Category, pk=raw_category, is_active=True)
-            txn.set_manual_category(category)
-            if category.kind == CategoryKind.REVENUE:
-                messages.success(
-                    request,
-                    (
-                        f"{txn.display_name} is now {category.name}. "
-                        "That reduces sales rather than counting as an expense — "
-                        "it stays on this list as a refund, and rules will not change it."
-                    ),
-                )
-            else:
-                messages.success(
-                    request,
-                    f"{txn.display_name} is now {category.name}. Rules will not change this row.",
-                )
-        else:
-            txn.set_manual_category(None)
-            messages.success(request, f"{txn.display_name} has no category.")
-        stay = request.GET.copy()
-        stay.pop("override", None)
-        query = stay.urlencode()
-        return redirect(f"{request.path}?{query}" if query else request.path)
+    """Where the money goes: spending by category and by month.
 
-    include_drawings = _flag(request, "drawings", default=True)
-    sort = request.GET.get("sort", "date")
-    if sort not in {"date", "amount", "name", "category"}:
-        sort = "date"
-
+    Individual rows, and changing their category, live on Transactions;
+    each category here links to its rows there.
+    """
+    include_drawings = _flag(request, "drawings", default=False)
     earliest = BankTransaction.objects.order_by("occurred_on").values_list("occurred_on", flat=True).first()
+    last_bank = BankTransaction.objects.order_by("-occurred_on").values_list("occurred_on", flat=True).first()
     date_range, preset = requested_range(request.GET, earliest=earliest)
     analysis = expense_analysis(date_range, include_drawings=include_drawings)
-
-    transactions = list(analysis.listed)
-    if sort == "amount":
-        transactions.sort(key=lambda row: row.amount)
-    elif sort == "name":
-        transactions.sort(key=lambda row: (row.counterparty or row.description or "").casefold())
-    elif sort == "category":
-        transactions.sort(key=lambda row: ((row.category.name if row.category else ""), row.occurred_on))
-    else:
-        transactions.sort(key=lambda row: (row.occurred_on, row.amount), reverse=True)
-
-    extras = []
-    if not include_drawings:
-        extras.append("drawings=0")
-
-    stay = request.GET.copy()
-    stay.pop("override", None)
-    stay_query = stay.urlencode()
-    try:
-        override_id = int(request.GET.get("override") or "")
-    except ValueError:
-        override_id = None
 
     if wants_csv(request):
         return csv_response(
             "expenses.csv",
-            ["Date", "Counterparty", "Category", "Treatment", "Amount"],
+            ["Category", "Treatment", "Transactions", "Total", "Share %"],
             [
                 [
-                    txn.occurred_on.isoformat(),
-                    txn.counterparty or txn.description,
-                    txn.category.name if txn.category else "",
-                    txn.category.get_kind_display() if txn.category else "",
-                    money_cell(txn.amount),
+                    row["name"],
+                    CategoryKind(row["kind"]).label,
+                    row["count"],
+                    money_cell(row["magnitude"]),
+                    row["pct_of_total"] if row["pct_of_total"] is not None else "",
                 ]
-                for txn in transactions
+                for row in analysis.categories
             ],
         )
+
+    if preset == "custom":
+        range_part = f"start={date_range.start:%Y-%m-%d}&end={date_range.end:%Y-%m-%d}"
+    else:
+        range_part = f"range={preset}"
+    category_ids = dict(Category.objects.values_list("name", "pk"))
+
+    def rows_link(name: str) -> str:
+        return f"/money/transactions/?{range_part}&dir=out&cat={category_ids.get(name, '')}"
+
+    for row in analysis.categories:
+        row["href"] = rows_link(row["name"])
+        row["kind_label"] = CategoryKind(row["kind"]).label
+
+    spend_chart = chart_spec(
+        "hbar",
+        rows=[
+            {"label": row["name"], "value": row["magnitude"], "href": row["href"]}
+            for row in analysis.categories[:12]
+        ],
+        rowLabel="Category",
+    )
+
+    # Spending per month from the same rows as the total, so the bars add up to it.
+    per_month: dict = {}
+    for txn in analysis.transactions:
+        key = txn.occurred_on.replace(day=1)
+        per_month[key] = per_month.get(key, ZERO) - txn.amount
+    months = date_range.months()
+    month_chart = chart_spec(
+        "columns",
+        labels=[m.label for m in months],
+        series=[
+            {
+                "label": "Spending",
+                "values": [
+                    per_month.get(m.start, ZERO) if last_bank and m.start <= last_bank else None for m in months
+                ],
+                "kind": "bar",
+            }
+        ],
+        xLabel="Month",
+    )
 
     return render(
         request,
@@ -329,23 +323,12 @@ def expenses(request):
             "presets": PRESETS,
             "selected_preset": preset,
             "include_drawings": include_drawings,
-            "extra_query": "&".join(extras),
-            "sort": sort,
-            "stay_query": stay_query,
-            "override_id": override_id,
             "analysis": analysis,
-            "transactions": transactions,
-            "category_choices": Category.objects.filter(is_active=True)
-            .exclude(kind__in=(CategoryKind.EXCLUDED, CategoryKind.TRANSFER))
-            .order_by("sort_order", "name"),
-            "categories": share_bars(
-                [
-                    {"label": row["name"], "value": row["magnitude"], "colour": row["colour"]}
-                    for row in analysis.categories
-                ],
-                value_key="value",
-                limit=12,
-            ),
+            "spend_chart": spend_chart,
+            "month_chart": month_chart,
+            "show_months": 1 < len(months) <= 36,
+            "rows_query": range_part,
+            "last_bank": last_bank,
         },
     )
 
@@ -547,9 +530,19 @@ def _import_monzo_upload(request):
         request,
         (
             f"{upload.name}: {report.created} new, {report.duplicates} already held "
-            f"(left untouched, including any category you set by hand)."
+            f"(categories you set by hand are never changed)."
         ),
     )
+    if report.corrected:
+        shown = "; ".join(
+            f"{when:%-d %b %Y} {name}: £{old} → £{new}" for when, name, old, new in report.corrected[:10]
+        )
+        more = f" and {len(report.corrected) - 10} more" if len(report.corrected) > 10 else ""
+        messages.warning(
+            request,
+            f"{len(report.corrected)} row(s) from the old spreadsheet didn't match Monzo and now use "
+            f"Monzo's figures: {shown}{more}.",
+        )
     if report.issues:
         messages.error(request, f"{len(report.issues)} row(s) needed attention.")
     return redirect("web:integrations")

@@ -42,7 +42,7 @@
 
       {% if messages %}
         {% for message in messages %}
-          <div class="{% if message.tags == 'error' %}note{% else %}oknote{% endif %}" role="status">{{ message }}</div>
+          <div class="{% if message.tags == 'error' or message.tags == 'warning' %}note{% else %}oknote{% endif %}" role="status">{{ message }}</div>
         {% endfor %}
       {% endif %}
 

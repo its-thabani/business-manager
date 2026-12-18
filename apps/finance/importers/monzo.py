@@ -111,6 +111,29 @@ def _parse_datetime(date_value, time_text: str):
     return None
 
 
+def _confirm_from_bank(txn, row, raw_row, occurred_on, amount, report) -> None:
+    """Bring a spreadsheet copy of a Monzo row into line with the bank's export."""
+    if txn.amount != amount or txn.occurred_on != occurred_on:
+        report.corrected.append((occurred_on, row.get("name", "") or txn.display_name, txn.amount, amount))
+    txn.raw = {"bank": dict(raw_row), "spreadsheet": txn.raw}
+    txn.source = TransactionSource.MONZO_CSV
+    txn.amount = amount
+    txn.occurred_on = occurred_on
+    txn.occurred_at = _parse_datetime(occurred_on, row.get("time", ""))
+    txn.currency = row.get("currency") or "GBP"
+    txn.local_amount = to_decimal(row.get("local_amount"), default=None)
+    txn.local_currency = row.get("local_currency", "")[:3]
+    txn.balance_after = to_decimal(row.get("balance"), default=None)
+    txn.transaction_type = row.get("type", "")[:60]
+    txn.bank_category = row.get("bank_category", "")[:60]
+    txn.save(
+        update_fields=[
+            "raw", "source", "amount", "occurred_on", "occurred_at", "currency", "local_amount",
+            "local_currency", "balance_after", "transaction_type", "bank_category", "updated_at",
+        ]
+    )
+
+
 @db_transaction.atomic
 def import_monzo_csv(
     path: str | Path,
@@ -147,6 +170,16 @@ def import_monzo_csv(
     )
     seen_in_file: set[str] = set()
     new_rows: list[BankTransaction] = []
+    # Rows copied into the old spreadsheet by hand carry Monzo's transaction
+    # ID. The bank is the source of truth, so when its export disagrees with
+    # such a copy the bank's figures win; the category is kept.
+    copied = {
+        txn.external_id: txn
+        for txn in BankTransaction.objects.filter(
+            account=account,
+            source__in=(TransactionSource.LEGACY_TRANSACTIONS, TransactionSource.LEGACY_HISTORIC),
+        ).exclude(external_id="")
+    }
     # Only used for rows with no transaction ID; see build_fingerprint.
     occurrences: Counter = Counter()
 
@@ -204,6 +237,9 @@ def import_monzo_csv(
 
             if fingerprint in existing or fingerprint in seen_in_file:
                 report.duplicates += 1
+                copy = copied.pop(external_id, None) if external_id else None
+                if copy is not None and not dry_run:
+                    _confirm_from_bank(copy, row, raw_row, occurred_on, amount, report)
                 continue
             seen_in_file.add(fingerprint)
 

@@ -37,6 +37,9 @@ class ImportReport:
     skipped: int = 0
     issues: list[RowIssue] = field(default_factory=list)
     batch_id: int | None = None
+    # Spreadsheet rows whose amount or date the bank's own export corrected:
+    # (date, name, old amount, bank amount).
+    corrected: list[tuple] = field(default_factory=list)
     # Kept so the caller can sanity-check the totals against the source file.
     total_in: Decimal = Decimal("0.00")
     total_out: Decimal = Decimal("0.00")

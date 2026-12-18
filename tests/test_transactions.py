@@ -168,3 +168,50 @@ class TestHealth:
         assert health.running_costs_per_month == Decimal("119.76")
         assert health.orders_per_month_last_year is None
         assert len(health.orders_by_month) == 12
+
+
+@pytest.mark.django_db
+class TestBankCorrectsSpreadsheetCopies:
+    ROW = (
+        "mm_usd_1,05/08/2026,10:28:00,Card payment,Namecheap,,Bills,-7.44,GBP,"
+        "-9.98,USD,,,,NAME-CHEAP.COM PHOENIX USA,,-7.44,,986.90,GBP"
+    )
+
+    def test_monzo_figures_replace_a_spreadsheet_copy(self, tmp_path, seeded, account, category_by_name):
+        from apps.finance.models import TransactionSource
+
+        hosting = category_by_name("Store Hosting")
+        copy = BankTransaction.objects.create(
+            account=account, source=TransactionSource.LEGACY_TRANSACTIONS, external_id="mm_usd_1",
+            fingerprint=BankTransaction.build_fingerprint(
+                account_id=account.pk, external_id="mm_usd_1", occurred_on=date(2026, 8, 5),
+                amount=Decimal("-9.98"), counterparty="Namecheap", description="",
+            ),
+            occurred_on=date(2026, 8, 5), amount=Decimal("-9.98"), counterparty="Namecheap",
+            category=hosting, category_source=CategorySource.IMPORTED, is_category_locked=True,
+        )
+        path = tmp_path / "monzo.csv"
+        path.write_text(HEADER + self.ROW + "\n", encoding="utf-8")
+
+        report = import_monzo_csv(path, account=account)
+
+        assert report.created == 0 and report.duplicates == 1
+        assert report.corrected == [(date(2026, 8, 5), "Namecheap", Decimal("-9.98"), Decimal("-7.44"))]
+        copy.refresh_from_db()
+        assert copy.amount == Decimal("-7.44")
+        assert copy.balance_after == Decimal("986.90")
+        assert copy.source == TransactionSource.MONZO_CSV
+        assert copy.category == hosting
+
+        # A second upload finds nothing left to correct.
+        assert import_monzo_csv(path, account=account).corrected == []
+
+    def test_rows_from_monzo_itself_are_never_rewritten(self, tmp_path, seeded, account):
+        path = tmp_path / "monzo.csv"
+        path.write_text(HEADER + self.ROW + "\n", encoding="utf-8")
+        import_monzo_csv(path, account=account)
+        changed = self.ROW.replace("-7.44,GBP,", "-8.00,GBP,", 1)
+        path.write_text(HEADER + changed + "\n", encoding="utf-8")
+        report = import_monzo_csv(path, account=account)
+        assert report.corrected == []
+        assert BankTransaction.objects.get(external_id="mm_usd_1").amount == Decimal("-7.44")
