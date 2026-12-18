@@ -43,6 +43,11 @@ class DataChangedMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.method in ("GET", "HEAD"):
+            from apps.analytics.cache import one_version_per_request
+
+            with one_version_per_request():
+                return self.get_response(request)
         response = self.get_response(request)
         if request.method == "POST" and response.status_code < 400:
             from apps.analytics.cache import bump

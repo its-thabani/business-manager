@@ -83,7 +83,7 @@ def _apply(request) -> None:
 
 
 def _filtered(request, date_range):
-    rows = BankTransaction.objects.in_range(date_range).select_related("category", "matched_rule")
+    rows = BankTransaction.objects.in_range(date_range).select_related("category", "matched_rule__category")
     direction = request.GET.get("dir", "all")
     if direction not in DIRECTIONS:
         direction = "all"

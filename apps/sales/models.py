@@ -244,6 +244,8 @@ class Order(TimeStampedModel):
     @property
     def refunded_amount(self) -> Decimal:
         """Everything refunded against this order, as a positive amount."""
+        if "refunds" in getattr(self, "_prefetched_objects_cache", {}):
+            return sum((refund.amount or Decimal("0.00") for refund in self.refunds.all()), Decimal("0.00"))
         return self.refunds.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
 
@@ -317,10 +319,16 @@ class OrderLine(TimeStampedModel):
 
     @property
     def refunded_quantity(self) -> Decimal:
+        # Use rows loaded with the order when there are any: one query per
+        # line is slow against a remote database.
+        if "refund_lines" in getattr(self, "_prefetched_objects_cache", {}):
+            return sum((Decimal(r.quantity or 0) for r in self.refund_lines.all()), Decimal("0"))
         return self.refund_lines.aggregate(n=Sum("quantity"))["n"] or Decimal("0")
 
     @property
     def refunded_amount(self) -> Decimal:
+        if "refund_lines" in getattr(self, "_prefetched_objects_cache", {}):
+            return sum((r.amount or Decimal("0.00") for r in self.refund_lines.all()), Decimal("0.00"))
         return self.refund_lines.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
     @property

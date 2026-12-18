@@ -407,6 +407,7 @@ def _orders_with_everything(queryset):
             "lines",
             queryset=OrderLine.objects.select_related("variant", "variant__product", "product"),
         ),
+        "lines__refund_lines",
         "refunds",
         "refunds__lines",
         "supplier_orders",

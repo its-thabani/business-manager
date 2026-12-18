@@ -186,28 +186,50 @@ def compute_cash_metrics(
 
 
 def _compute_standard(base: QuerySet, metrics: CashMetrics) -> CashMetrics:
-    reportable = base.reportable()
+    # Every figure below comes from one aggregate query (plus one for the
+    # category breakdown): against a remote database each round trip counts.
+    kind = "category__kind"
+    outside = CategoryKind.outside_pnl()
 
-    revenue_rows = Q(category__kind=CategoryKind.REVENUE)
-    # Revenue is the net of money in and refunds out, since a refund is stored as
-    # a negative amount in a revenue category.
-    metrics.revenue = _sum(reportable, revenue_rows)
-    metrics.refunds = -_sum(reportable, revenue_rows & Q(amount__lt=0))
+    def total(condition: Q) -> Sum:
+        return Sum("amount", filter=condition)
 
-    # Costs are negated so they read as positive magnitudes. A positive amount in
-    # a cost category is a supplier credit, and correctly reduces the cost.
-    metrics.cost_of_goods = -_sum(reportable, Q(category__kind=CategoryKind.COGS))
-    metrics.shipping_costs = -_sum(reportable, Q(category__kind=CategoryKind.SHIPPING))
-    metrics.payment_fees = -_sum(reportable, Q(category__kind=CategoryKind.FEES))
-    metrics.operating_expenses = -_sum(reportable, Q(category__kind=CategoryKind.OPERATING))
-    metrics.distributions = -_sum(reportable, Q(category__kind=CategoryKind.DISTRIBUTION))
+    revenue_rows = Q(**{kind: CategoryKind.REVENUE})
+    agg = base.aggregate(
+        # Revenue is the net of money in and refunds out, since a refund is
+        # stored as a negative amount in a revenue category.
+        revenue=total(revenue_rows),
+        refunds=total(revenue_rows & Q(amount__lt=0)),
+        # Costs are negated below so they read as positive magnitudes. A
+        # positive amount in a cost category is a supplier credit, and
+        # correctly reduces the cost.
+        cogs=total(Q(**{kind: CategoryKind.COGS})),
+        shipping=total(Q(**{kind: CategoryKind.SHIPPING})),
+        fees=total(Q(**{kind: CategoryKind.FEES})),
+        operating=total(Q(**{kind: CategoryKind.OPERATING})),
+        distributions=total(Q(**{kind: CategoryKind.DISTRIBUTION})),
+        reportable=Count("pk", filter=Q(category__isnull=True) | ~Q(**{f"{kind}__in": outside})),
+        uncategorised_n=Count("pk", filter=Q(category__isnull=True)),
+        uncategorised_total=total(Q(category__isnull=True)),
+        excluded=Count("pk", filter=Q(**{f"{kind}__in": outside})),
+    )
 
-    metrics.transaction_count = reportable.count()
-    uncategorised = base.filter(category__isnull=True).aggregate(n=Count("pk"), total=Sum("amount"))
-    metrics.uncategorised_count = uncategorised["n"] or 0
-    metrics.uncategorised_value = quantise(uncategorised["total"]) if uncategorised["total"] else ZERO
-    metrics.excluded_count = base.filter(category__kind__in=CategoryKind.outside_pnl()).count()
-    metrics.by_category = category_breakdown(reportable)
+    def money(key: str, sign: int = 1) -> Decimal:
+        value = agg[key]
+        return quantise(sign * value) if value is not None else ZERO
+
+    metrics.revenue = money("revenue")
+    metrics.refunds = money("refunds", -1)
+    metrics.cost_of_goods = money("cogs", -1)
+    metrics.shipping_costs = money("shipping", -1)
+    metrics.payment_fees = money("fees", -1)
+    metrics.operating_expenses = money("operating", -1)
+    metrics.distributions = money("distributions", -1)
+    metrics.transaction_count = agg["reportable"] or 0
+    metrics.uncategorised_count = agg["uncategorised_n"] or 0
+    metrics.uncategorised_value = money("uncategorised_total")
+    metrics.excluded_count = agg["excluded"] or 0
+    metrics.by_category = category_breakdown(base.reportable())
     return metrics
 
 

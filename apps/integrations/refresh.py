@@ -68,7 +68,31 @@ def refresh_everything() -> SyncRun:
                 stats.failed += 1
             stats.extra["steps"] = results
         bump()
+    warm_figures()
     return run
+
+
+def warm_figures() -> None:
+    """Work out the front page and pricing figures now, in the background.
+
+    Otherwise the first person to open a page after an update waits for them.
+    """
+    from datetime import date
+
+    from apps.analytics.cache import remember
+    from apps.analytics.margins import margin_report
+    from apps.analytics.overview import build_overview
+    from apps.core.periods import requested_range
+    from apps.finance.models import BankTransaction
+
+    try:
+        earliest = BankTransaction.objects.order_by("occurred_on").values_list("occurred_on", flat=True).first()
+        date_range, _preset = requested_range({}, earliest=earliest)
+        build_overview(date_range)
+        today = date.today()
+        remember(("margin_report", today), lambda: margin_report(today=today))
+    except Exception:  # noqa: BLE001 - warming is a nicety, never an error
+        logger.exception("warming figures after refresh failed")
 
 
 def last_refresh() -> SyncRun | None:

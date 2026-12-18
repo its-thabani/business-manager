@@ -215,3 +215,50 @@ class TestBankCorrectsSpreadsheetCopies:
         report = import_monzo_csv(path, account=account)
         assert report.corrected == []
         assert BankTransaction.objects.get(external_id="mm_usd_1").amount == Decimal("-7.44")
+
+
+@pytest.mark.django_db
+class TestCacheDuringSync:
+    def test_figures_stay_put_while_a_sync_runs_but_hand_edits_show(self, seeded, make_txn, category_by_name):
+        from django.utils import timezone
+
+        from apps.analytics import cache
+        from apps.integrations.models import SyncResource, SyncRun, SyncService, SyncStatus
+
+        cache.clear()
+        make_txn("-10.00", category=category_by_name("Software"))
+        before = cache.data_version()
+
+        run = SyncRun.objects.create(service=SyncService.SHOPIFY, resource=SyncResource.PRODUCTS,
+                                     status=SyncStatus.RUNNING, started_at=timezone.now())
+        make_txn("-20.00", category=category_by_name("Software"))  # the sync writing rows
+        assert cache.data_version() == before
+
+        cache.bump()  # a form post during the sync
+        assert cache.data_version() != before
+
+        run.status = SyncStatus.SUCCESS
+        run.save(update_fields=["status"])
+        after = cache.data_version()
+        assert after != before and after[:-1] != before[:-1]
+
+    def test_one_version_check_per_page_view(self, seeded, make_txn, category_by_name, django_assert_num_queries):
+        from apps.analytics import cache
+
+        cache.clear()
+        with cache.one_version_per_request():
+            first = cache.data_version()
+            with django_assert_num_queries(0):
+                assert cache.data_version() == first
+            make_txn("-5.00", category=category_by_name("Software"))
+            cache.bump()  # a write in the same request is still seen
+            assert cache.data_version() != first
+
+    def test_warming_after_refresh_fills_the_cache(self, seeded, make_txn, category_by_name):
+        from apps.analytics import cache
+        from apps.integrations.refresh import warm_figures
+
+        cache.clear()
+        make_txn("-5.00", category=category_by_name("Software"))
+        warm_figures()
+        assert any(key[1] == "margin_report" for key in cache._store)

@@ -9,7 +9,7 @@ services:
     runtime: python
     plan: free
     buildCommand: "./build.sh"
-    startCommand: "gunicorn config.wsgi:application --workers 2 --timeout 120"
+    startCommand: "gunicorn config.wsgi:application --workers 1 --threads 4 --timeout 120"
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
