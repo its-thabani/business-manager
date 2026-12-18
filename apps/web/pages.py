@@ -13,7 +13,7 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.analytics.cache import remember
-from apps.analytics.margins import margin_report
+from apps.analytics.margins import margin_report, review_queue
 from apps.analytics.overview import build_overview
 from apps.analytics.payouts import link_by_hand, match_payouts, nearby_deposits, payout_report
 from apps.analytics.shop import shop_snapshot
@@ -34,6 +34,12 @@ def shopify_admin_url() -> str:
     store = (getattr(settings, "SHOPIFY", {}) or {}).get("STORE", "") or ""
     handle = store.replace("https://", "").split(".myshopify.com")[0].strip("/")
     return f"https://admin.shopify.com/store/{handle}" if handle else "https://admin.shopify.com"
+
+
+def product_admin_url(admin: str, product) -> str:
+    """The product's page in Shopify admin, where its price and Cost per item are edited."""
+    number = (product.shopify_id or "").rsplit("/", 1)[-1]
+    return f"{admin}/products/{number}" if number.isdigit() else f"{admin}/products"
 
 
 def _bank_range(request):
@@ -141,12 +147,20 @@ def pricing(request):
         valueLabel="Markup on cost",
         rowLabel="Product",
     )
+    queue = review_queue(report)
+    admin = shopify_admin_url()
+    for item in queue:
+        item.admin_url = product_admin_url(admin, item.row.product)
     return render(
         request,
         "web/pricing.html",
         {
             "nav": "pricing",
             "report": report,
+            "queue": queue,
+            "queue_first": queue[:3],
+            "queue_rest": queue[3:],
+            "queue_extra": sum((item.extra_12m or 0 for item in queue), 0),
             "rows": rows,
             "show": show,
             "chart": chart,

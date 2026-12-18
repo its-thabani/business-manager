@@ -621,6 +621,13 @@ def products(request):
     visible = filter_product_rows(ranked_all, hide_inactive=hide_inactive)
     attach_revenue_share(visible)
     ranked = rank_products(visible, sort=sort)
+    photos = dict(
+        Product.objects.filter(pk__in=[row.product_id for row in ranked if row.product_id]).values_list(
+            "pk", "image_url"
+        )
+    )
+    for row in ranked:
+        row.image_url = photos.get(row.product_id, "")
     months = column_chart(
         [
             {"label": row.label, "revenue": row.net_revenue, "profit": row.profit, "units": row.units}

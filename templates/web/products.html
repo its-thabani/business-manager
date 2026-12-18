@@ -131,11 +131,16 @@
       {% for row in products %}
         <tr>
           <td>
-            {% if row.product_id %}
-              <a href="{% url 'web:product_detail' row.product_id %}?{{ range_query }}">{{ row.label }}</a>
-            {% else %}{{ row.label }}{% endif %}
-            {% if row.is_free %}<span class="pill">free</span>{% endif %}
-            {% include "web/_catalog_status.html" with status=row.catalog_status %}
+            <div class="prod-cell">
+              {% include "web/_thumb.html" with product=row %}
+              <div>
+                {% if row.product_id %}
+                  <a href="{% url 'web:product_detail' row.product_id %}?{{ range_query }}">{{ row.label }}</a>
+                {% else %}{{ row.label }}{% endif %}
+                {% if row.is_free %}<span class="pill">free</span>{% endif %}
+                {% include "web/_catalog_status.html" with status=row.catalog_status %}
+              </div>
+            </div>
           </td>
           <td class="num">{{ row.orders|intcomma }}</td>
           <td class="num">{{ row.units|intcomma }}</td>

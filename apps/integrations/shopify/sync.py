@@ -57,9 +57,17 @@ def _enum(mapping: dict, raw: object, default: str) -> str:
     return mapping.get(str(raw).strip().lower(), default)
 
 
+def _featured_image(payload: dict) -> tuple[str, str]:
+    image = ((payload.get("featuredMedia") or {}).get("preview") or {}).get("image") or {}
+    return (image.get("url") or "")[:500], (image.get("altText") or "")[:500]
+
+
 def upsert_product(payload: dict) -> tuple[Product, bool]:
     shopify_id = payload.get("id") or ""
+    image_url, image_alt = _featured_image(payload)
     defaults = {
+        "image_url": image_url,
+        "image_alt": image_alt,
         "title": payload.get("title") or "Untitled product",
         "handle": payload.get("handle") or "",
         "product_type": payload.get("productType") or "",
@@ -294,8 +302,13 @@ def sync_products(client: ShopifyClient | None = None, *, full: bool = False) ->
     client = client or ShopifyClient()
     previous = None if full else SyncRun.latest_success(SyncService.SHOPIFY, SyncResource.PRODUCTS)
     updated_after = previous.cursor if previous and previous.cursor else None
+    # Product photos arrived in December 2026: re-read every product once so
+    # products that have not changed since still get theirs.
+    if previous is not None and not (previous.stats or {}).get("images"):
+        updated_after = None
 
     with sync_run(SyncService.SHOPIFY, SyncResource.PRODUCTS) as (run, stats):
+        stats.extra["images"] = True
         latest = updated_after or ""
         for payload in client.iter_products(updated_after=updated_after):
             stats.seen += 1

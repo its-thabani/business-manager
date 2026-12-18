@@ -7,6 +7,7 @@
 {% endblock %}
 
 {% block content %}
+  {% if product.image_url %}<img class="detail-photo" src="{{ product.image_url }}" alt="{{ product.image_alt }}" width="120" height="120">{% endif %}
   <p class="period">
     <a href="{% url 'web:products' %}?{{ range_query }}">← Products</a>
     · <a href="{% url 'web:mapping_detail' product.pk %}">Mapping</a>

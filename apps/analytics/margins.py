@@ -363,3 +363,74 @@ def _not_printed(product: Product) -> bool:
     kind = (product.product_type or "").strip().lower()
     title = product.title.lower()
     return kind in NOT_PRINTED_TYPES or "gift card" in title or "wallpaper" in title
+
+
+@dataclass
+class ReviewItem:
+    """One pricing job for the "Prices to review" list, most valuable first."""
+
+    row: ProductMargin
+    kind: str  # raise | cost | missing
+    headline: str
+    detail: str
+    new_price: Decimal | None = None
+    extra_per_sale: Decimal | None = None
+    extra_12m: Decimal | None = None
+
+    @property
+    def key(self) -> str:
+        """Stable while the suggestion is unchanged, so a ticked item re-appears if it changes."""
+        return f"{self.row.product.pk}-{self.kind}-{self.new_price or ''}-{self.row.price}-{self.row.cost or ''}"
+
+
+def _kept_at(report: MarginReport, row: ProductMargin, price: Decimal) -> Decimal:
+    """What one sale leaves at ``price``, after cost and the card fee."""
+    return quantise(price - row.cost - report.fee_rate.fee(price))
+
+
+def review_queue(report: MarginReport) -> list[ReviewItem]:
+    """Products sold in the last year whose price or cost needs her, as plain jobs."""
+    target = report.target
+    raises: list[ReviewItem] = []
+    costs: list[ReviewItem] = []
+    missing: list[ReviewItem] = []
+    for row in report.sold:
+        if row.cost is None:
+            missing.append(
+                ReviewItem(
+                    row,
+                    "missing",
+                    "Add a cost in Shopify",
+                    "No Cost per item, so the markup can't be checked. Enter print + postage + VAT.",
+                )
+            )
+        elif row.cost_drifted:
+            actual = row.recent_actual_cost
+            fair = shelf_price(actual * (1 + target / HUNDRED))
+            item = ReviewItem(
+                row,
+                "cost",
+                f"Cost out of date: printer charged £{actual}",
+                f"Shopify's Cost per item is £{row.cost}. Update it to about £{actual}.",
+            )
+            if fair > row.price:
+                item.new_price = fair
+                item.extra_per_sale = quantise(fair - row.price)
+                item.extra_12m = quantise(item.extra_per_sale * row.units_12m) if row.units_12m else None
+                item.detail += f" At that cost, a {target.normalize():f}% markup needs £{fair}."
+            costs.append(item)
+        elif row.status in ("warning", "critical") and row.gap_per_sale is not None:
+            raises.append(
+                ReviewItem(
+                    row,
+                    "raise",
+                    f"Raise to £{row.target_price}",
+                    f"You keep £{row.kept} a sale now, £{_kept_at(report, row, row.target_price)} at the new price.",
+                    new_price=row.target_price,
+                    extra_per_sale=row.gap_per_sale,
+                    extra_12m=row.missed_12m,
+                )
+            )
+    raises.sort(key=lambda item: (item.row.status != "critical", -(item.extra_12m or ZERO)))
+    costs.sort(key=lambda item: -(item.extra_12m or ZERO))
+    return raises + costs + missing

@@ -335,8 +335,40 @@
     if (spec.table !== false) tableView(figure, spec);
   }
 
+  // "Done" ticks on a review list. Kept in this browser only: the real proof
+  // is the product dropping off the list after the next update from Shopify.
+  function reviewList(list) {
+    var store = "staylit-done";
+    var done = {};
+    try { done = JSON.parse(localStorage.getItem(store) || "{}"); } catch (e) { done = {}; }
+    var boxes = list.querySelectorAll("input[data-done-key]");
+    var counter = document.querySelector("[data-done-count]");
+    var bar = document.querySelector("[data-done-bar]");
+    function refresh() {
+      var n = 0;
+      boxes.forEach(function (box) {
+        var item = box.closest("[data-review-item]");
+        if (item) item.classList.toggle("done", box.checked);
+        if (box.checked) n++;
+      });
+      if (counter) counter.textContent = n + " of " + boxes.length + " done";
+      if (bar) bar.style.width = (boxes.length ? (n / boxes.length) * 100 : 0) + "%";
+    }
+    boxes.forEach(function (box) {
+      box.checked = !!done[box.getAttribute("data-done-key")];
+      box.addEventListener("change", function () {
+        var key = box.getAttribute("data-done-key");
+        if (box.checked) done[key] = 1; else delete done[key];
+        try { localStorage.setItem(store, JSON.stringify(done)); } catch (e) { /* private mode */ }
+        refresh();
+      });
+    });
+    refresh();
+  }
+
   function init() {
     document.querySelectorAll("figure[data-chart]").forEach(render);
+    document.querySelectorAll("[data-review-list]").forEach(reviewList);
     document.querySelectorAll("select[data-autosubmit]").forEach(function (select) {
       select.addEventListener("change", function () { select.form.submit(); });
     });

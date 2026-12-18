@@ -393,6 +393,9 @@ class ShopifyClient(ApiClient):
             createdAt
             updatedAt
             publishedAt
+            featuredMedia {
+              preview { image { url(transform: {maxWidth: 240, maxHeight: 240}) altText } }
+            }
             variants(first: 100) {
               edges {
                 node {

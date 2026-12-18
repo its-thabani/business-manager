@@ -1,0 +1,23 @@
+{% with row=item.row %}
+<li class="review-item kind-{{ item.kind }}" data-review-item>
+  <a href="/products/{{ row.product.pk }}/" tabindex="-1" aria-hidden="true">{% include "web/_thumb.html" with product=row.product size="big" %}</a>
+  <div class="ri-body">
+    <a class="ri-title" href="/products/{{ row.product.pk }}/">{{ row.product.title }}</a>
+    <div class="ri-status">
+      {% if item.kind == "cost" %}<span class="status serious">Cost out of date</span>
+      {% else %}<span class="status {{ row.status }}">{{ row.status_label }}</span>{% endif %}
+      <span class="muted small">{% if row.markup_pct is not None %}{{ row.markup_pct|floatformat:0 }}% markup · {% endif %}{{ row.units_12m }} sold in 12 months</span>
+    </div>
+    {% if item.new_price %}
+      <div class="ri-price"><span class="was">£{{ row.price }}</span> <span aria-hidden="true">→</span><span class="sr-only">to</span> <strong>£{{ item.new_price }}</strong></div>
+      <div class="muted small">+£{{ item.extra_per_sale }} a sale{% if item.extra_12m %} · about £{{ item.extra_12m|floatformat:0 }} more at last year's sales{% endif %}</div>
+    {% endif %}
+    {% if item.kind != "raise" %}<p class="ri-note">{% if item.kind == "missing" %}<strong>{{ item.headline }}.</strong> {% endif %}{{ item.detail }}</p>
+    {% else %}<p class="ri-note">{{ item.detail }}</p>{% endif %}
+  </div>
+  <div class="ri-actions">
+    <a class="btn btn-small btn-primary" href="{{ item.admin_url }}" target="_blank" rel="noopener">Change in Shopify ↗</a>
+    <label class="done-tick"><input type="checkbox" data-done-key="{{ item.key }}"> Done</label>
+  </div>
+</li>
+{% endwith %}

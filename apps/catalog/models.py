@@ -181,6 +181,9 @@ class Product(TimeStampedModel):
         db_index=True,
     )
     tags = models.JSONField(default=list, blank=True)
+    # Shopify's main product photo, a small CDN thumbnail (240px).
+    image_url = models.URLField(max_length=500, blank=True)
+    image_alt = models.CharField(max_length=500, blank=True)
 
     published_at = models.DateTimeField(null=True, blank=True)
     shopify_created_at = models.DateTimeField(null=True, blank=True)

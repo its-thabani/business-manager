@@ -134,13 +134,21 @@ Every Inkthreadable charge in Monzo, matched to the invoice it paid. **Suggested
 
 Each active product is checked against your rule: **landed cost + 40% markup**.
 
+**Prices to review** (top of the page) is the to-do list. It covers products that sold in the last 12 months and need you, most valuable first:
+
+- **Raise the price**: the current price, the suggested one, what you'd gain per sale and over a year like the last, and what you'd keep per sale before and after.
+- **Cost out of date**: Inkthreadable charged more than Shopify's Cost per item. Update the cost; if the price is then below your markup, the suggested price uses what the printer actually charged.
+- **Add a cost**: no Cost per item, so the markup can't be checked.
+
+Each has the product photo, **Change in Shopify ↗** (opens the product in Shopify admin) and a **Done** tick. The tick is remembered on that phone or computer only. The real check is the product leaving the list after the next update. The first three show straight away; **Show more** opens the rest. Beside the list: how many products are on target, below target or without a cost, and the markup on what sold.
+
 - **Cost** is the *Cost per item* you enter in Shopify: the full checkout cost, including print, postage and VAT. If it is blank, the app uses Inkthreadable's price list plus typical postage plus VAT, and says “price list”.
 - **You keep** is price − cost − card fee. The card fee rate is what Shopify actually took over the last year (about 2.7%).
 - **Markup** is (price − cost) ÷ cost, the way you price.
 - **Status**: *On target*, *Below target*, *Too low*, *Losing money* or *No cost*.
 - **What to do** gives the exact price that would reach your markup (ending .99), how much more each sale would make, and roughly what that would have added over the last year. It also warns when Inkthreadable has recently charged more than the Shopify cost, or when a product is cheaper than most others on the same blank.
 
-The chart shows markup on your best sellers, with your target as a dashed line. Filters: **Sold in the last 12 months**, **Needs a look**, **All active**. **Same blank, different prices** lists blanks you sell at several prices. That can be right (embroidery, back prints), but it's worth a glance.
+The chart shows markup on your best sellers, with your target as a dashed line. **Same blank, different prices** shows, for the blanks you sell at several prices, each price in use; the outlined one is the most common. That can be right (embroidery, back prints), but it's worth a glance. **Product margins** is the full table, with photos. Filters: **Sold in the last 12 months**, **Needs a look**, **All active**. **How prices are suggested** at the bottom explains the sums.
 
 The postage customers pay at checkout is extra and not counted, because your cost already includes the printer's postage.
 

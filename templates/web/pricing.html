@@ -1,59 +1,86 @@
 {% extends "web/base.html" %}
 {% load humanize %}
 
-{% block subtitle %}Is each product priced to your {{ report.target|floatformat:0 }}% markup on cost? What to change if not.{% endblock %}
-{% block tools %}{% include "web/_export.html" %}{% endblock %}
+{% block subtitle %}What to change, and to what price, to keep your {{ report.target|floatformat:0 }}% markup on cost.{% endblock %}
 
 {% block content %}
-  <div class="cards">
-    <div class="card">
-      <div class="label">On target</div>
-      <div class="value">{{ report.on_target }}</div>
-      <div class="period"><span class="status good">at {{ report.target|floatformat:0 }}% markup or more</span></div>
-    </div>
-    <div class="card">
-      <div class="label">Below target</div>
-      <div class="value">{{ report.below_target|add:report.too_low }}</div>
-      <div class="period"><span class="status warning">{{ report.too_low }} well below</span></div>
-    </div>
-    <div class="card">
-      <div class="label">No cost in Shopify</div>
-      <div class="value">{{ report.missing_cost }}</div>
-      <div class="period"><span class="status missing">can't check these</span></div>
-    </div>
-    <div class="card">
-      <div class="label">Markup on what sold</div>
-      <div class="value">{% if report.sold_markup_pct is not None %}{{ report.sold_markup_pct|floatformat:0 }}%{% else %}—{% endif %}</div>
-      <div class="period">last 12 months, by units sold</div>
-    </div>
+  <div class="pricing-top">
+    <section class="panel review" aria-labelledby="review-title" data-review-list>
+      {% if queue %}
+        <div class="review-head">
+          <div>
+            <h2 id="review-title">{{ queue|length }} price{{ queue|length|pluralize }} to review</h2>
+            <p class="muted small">Products that sold in the last 12 months and are below your markup, or whose cost needs fixing.{% if queue_extra %} At last year's sales, the new prices would have brought in about £{{ queue_extra|floatformat:0 }} more.{% endif %}</p>
+          </div>
+          <div class="progress" aria-live="polite">
+            <span data-done-count>0 of {{ queue|length }} done</span>
+            <div class="track"><span data-done-bar></span></div>
+          </div>
+        </div>
+        <ol class="review-list">
+          {% for item in queue_first %}{% include "web/_review_item.html" %}{% endfor %}
+        </ol>
+        {% if queue_rest %}
+          <details class="review-more">
+            <summary>Show {{ queue_rest|length }} more</summary>
+            <ol class="review-list">
+              {% for item in queue_rest %}{% include "web/_review_item.html" %}{% endfor %}
+            </ol>
+          </details>
+        {% endif %}
+        <p class="muted small review-foot">Tick <strong>Done</strong> once you've changed it in Shopify (the tick stays on this device). After the next update it drops off the list by itself.</p>
+      {% else %}
+        <h2 id="review-title">Prices to review</h2>
+        <div class="oknote">Everything that sold in the last 12 months is at your {{ report.target|floatformat:0 }}% markup, with an up-to-date cost.</div>
+      {% endif %}
+    </section>
+
+    <aside class="panel summary-list" aria-label="Pricing summary">
+      <a href="?show=all#products"><span class="status good">On target</span><strong>{{ report.on_target }}</strong></a>
+      <a href="?show=attention#products"><span class="status warning">Below target</span><strong>{{ report.below_target|add:report.too_low }}</strong></a>
+      <a href="?show=attention#products"><span class="status missing">No cost</span><strong>{{ report.missing_cost }}</strong></a>
+      <div><span>Markup on what sold</span><strong>{% if report.sold_markup_pct is not None %}{{ report.sold_markup_pct|floatformat:0 }}%{% else %}—{% endif %}</strong></div>
+      <p class="muted small">Active products. Markup on what sold is weighted by units in the last 12 months.</p>
+    </aside>
   </div>
 
-  <div class="infonote small">
-    <strong>How this works.</strong> Cost is the full landed cost you enter in Shopify as <em>Cost per item</em>
-    (print + postage + VAT). If that is blank, it uses Inkthreadable's price list + typical postage
-    (£{{ report.postage }}) + VAT. Card fees are {{ report.fee_rate.percent }}% of the price: {{ report.fee_rate.source }}.
-    Markup = (price − cost) ÷ cost. The postage customers pay at checkout is extra and not counted here.
+  <div class="grid-2">
+    {% if chart.rows %}
+      <figure class="chart-card" data-chart="markup-chart" aria-label="Markup on cost for best-selling products">
+        <div class="chart-title">Markup on your best sellers</div>
+        <div class="chart-sub">Top {{ chart.rows|length }} by units sold in the last 12 months. The dashed line is your {{ report.target|floatformat:0 }}% target.</div>
+        <div class="chart-body"></div>
+      </figure>
+      {{ chart|json_script:"markup-chart" }}
+    {% endif %}
+    {% if report.blanks %}
+      <section class="panel" aria-labelledby="blanks-title">
+        <h2 id="blanks-title">Same blank, different prices</h2>
+        <p class="muted small">Designs printed on the same Inkthreadable blank. Different prices can be right (embroidery, back prints) but are worth a glance. The outlined price is the most common.</p>
+        {% for blank in report.blanks|slice:":4" %}
+          <div class="blank">
+            <div class="blank-name">{{ blank.name }} <span class="muted small">· {{ blank.products }} products</span></div>
+            <div class="price-chips">{% for p in blank.prices %}<span class="price-chip{% if p.price == blank.usual %} usual{% endif %}" title="{{ p.count }} product{{ p.count|pluralize }}">£{{ p.price }}{% if p.count > 1 %} <small>×{{ p.count }}</small>{% endif %}</span>{% endfor %}</div>
+          </div>
+        {% endfor %}
+        {% if report.blanks|length > 4 %}<p class="small"><a href="/mapping/blanks/">All {{ report.blanks|length }} blanks →</a></p>{% endif %}
+      </section>
+    {% endif %}
   </div>
 
-  {% if chart.rows %}
-    <figure class="chart-card" data-chart="markup-chart" aria-label="Markup on cost for best-selling products">
-      <div class="chart-title">Markup on your best sellers</div>
-      <div class="chart-sub">Top {{ chart.rows|length }} by units sold in the last 12 months. The dashed line is your {{ report.target|floatformat:0 }}% target.</div>
-      <div class="chart-body"></div>
-    </figure>
-    {{ chart|json_script:"markup-chart" }}
-  {% endif %}
-
-  <nav class="chips" aria-label="Which products">
-    <a class="{% if show == 'sold' %}on{% endif %}" href="?show=sold">Sold in the last 12 months ({{ sold_count }})</a>
-    <a class="{% if show == 'attention' %}on{% endif %}" href="?show=attention">Needs a look ({{ attention_count }})</a>
-    <a class="{% if show == 'all' %}on{% endif %}" href="?show=all">All active ({{ report.rows|length }})</a>
-  </nav>
-
-  <div class="table-wrap"><table>
+  <h2 id="products">Product margins</h2>
+  <div class="table-head">
+    <nav class="chips" aria-label="Which products">
+      <a class="{% if show == 'sold' %}on{% endif %}" href="?show=sold#products">Sold in the last 12 months ({{ sold_count }})</a>
+      <a class="{% if show == 'attention' %}on{% endif %}" href="?show=attention#products">Needs a look ({{ attention_count }})</a>
+      <a class="{% if show == 'all' %}on{% endif %}" href="?show=all#products">All active ({{ report.rows|length }})</a>
+    </nav>
+    {% include "web/_export.html" %}
+  </div>
+  <div class="table-wrap"><table class="margin-table">
     <thead>
       <tr>
-        <th style="min-width:11rem">Product</th>
+        <th style="min-width:14rem">Product</th>
         <th class="num">Price</th>
         <th class="num">Cost</th>
         <th class="num">You keep</th>
@@ -66,7 +93,12 @@
     <tbody>
       {% for row in rows %}
         <tr>
-          <td><a href="/products/{{ row.product.pk }}/">{{ row.product.title }}</a>{% if row.price_low != row.price_high %}<span class="sub">£{{ row.price_low }}–£{{ row.price_high }} by size</span>{% endif %}</td>
+          <td>
+            <div class="prod-cell">
+              {% include "web/_thumb.html" with product=row.product %}
+              <div><a href="/products/{{ row.product.pk }}/">{{ row.product.title }}</a>{% if row.price_low != row.price_high %}<span class="sub">£{{ row.price_low }}–£{{ row.price_high }} by size</span>{% endif %}</div>
+            </div>
+          </td>
           <td class="num">£{{ row.price }}</td>
           <td class="num">{% if row.cost is not None %}£{{ row.cost }}<span class="sub" title="{{ row.cost_note }}">{% if row.cost_basis == "shopify" %}Shopify{% else %}price list{% endif %}</span>{% else %}—{% endif %}</td>
           <td class="num">{% if row.kept is not None %}£{{ row.kept }}<span class="sub">after £{{ row.fee }} fee</span>{% else %}—{% endif %}</td>
@@ -80,23 +112,17 @@
       {% endfor %}
     </tbody>
   </table></div>
-
-  {% if report.blanks %}
-    <h2>Same blank, different prices</h2>
-    <p class="muted small">Products printed on the same Inkthreadable blank. Different prices can be right (embroidery, back prints), but are worth a glance.</p>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Blank</th><th class="num">Products</th><th class="num">Usual price</th><th>Prices in use</th></tr></thead>
-      <tbody>
-        {% for blank in report.blanks %}
-          <tr>
-            <td>{{ blank.name }}</td>
-            <td class="num">{{ blank.products }}</td>
-            <td class="num">£{{ blank.usual }}</td>
-            <td class="small">{% for p in blank.prices %}£{{ p.price }} ×{{ p.count }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  {% endif %}
   {% if report.digital_count %}<p class="muted small">{{ report.digital_count }} gift card or digital product{{ report.digital_count|pluralize }} left out: nothing is printed.</p>{% endif %}
+
+  <details class="explainer">
+    <summary>How prices are suggested</summary>
+    <ul>
+      <li><strong>Cost</strong> is the full landed cost you enter in Shopify as <em>Cost per item</em> (print + postage + VAT). If that is blank, it uses Inkthreadable's price list + typical postage (£{{ report.postage }}) + VAT.</li>
+      <li><strong>Markup</strong> = (price − cost) ÷ cost. Your target is {{ report.target|floatformat:0 }}%.</li>
+      <li><strong>Suggested price</strong> = cost × {{ report.target|floatformat:0 }}% markup, rounded up to the next price ending in 99p.</li>
+      <li><strong>Card fees</strong> are {{ report.fee_rate.percent }}% of the price ({{ report.fee_rate.source }}). <em>You keep</em> is after them.</li>
+      <li><strong>Cost out of date</strong> means Inkthreadable's recent invoices for that product (orders with just that one item) came to more than Shopify's Cost per item. The suggested price then uses what the printer actually charged.</li>
+      <li>The postage customers pay at checkout is extra and not counted here.</li>
+    </ul>
+  </details>
 {% endblock %}
