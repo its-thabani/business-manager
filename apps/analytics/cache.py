@@ -87,9 +87,13 @@ def _read_version() -> tuple:
         f"(SELECT MAX(updated_at) FROM {table}), (SELECT COUNT(*) FROM {table})" for table in WATCHED_TABLES
     ]
     parts.append("(SELECT MAX(value) FROM integrations_datastamp)")
-    parts.append("(SELECT COUNT(*) FROM integrations_syncrun WHERE status = 'running')")
+    # Only runs that can still be going: one cut short by a restart must not
+    # hold the figures still.
+    parts.append("(SELECT COUNT(*) FROM integrations_syncrun WHERE status = 'running' AND started_at >= %s)")
+    from apps.integrations.jobs import live_since
+
     with connection.cursor() as cursor:
-        cursor.execute("SELECT " + ", ".join(parts))
+        cursor.execute("SELECT " + ", ".join(parts), [live_since()])
         row = cursor.fetchone()
     *values, running = row
     tables, stamp = tuple(str(v) for v in values[:-1]), str(values[-1])

@@ -262,3 +262,68 @@ class TestCacheDuringSync:
         make_txn("-5.00", category=category_by_name("Software"))
         warm_figures()
         assert any(key[1] == "margin_report" for key in cache._store)
+
+
+@pytest.mark.django_db
+class TestUpdatesCutShortByARestart:
+    """Render restarts the app on deploy and on waking: a half-done update must not block the next one."""
+
+    def _run(self, resource, started_at, service=None):
+        from apps.integrations.models import SyncRun, SyncService, SyncStatus
+
+        return SyncRun.objects.create(
+            service=service or SyncService.SHOPIFY, resource=resource, status=SyncStatus.RUNNING, started_at=started_at
+        )
+
+    def test_runs_from_before_a_restart_are_marked_cut_short(self, settings, monkeypatch):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.integrations import jobs
+        from apps.integrations.models import SyncResource, SyncStatus
+
+        settings.AUTO_SYNC = True
+        booted = timezone.now()
+        monkeypatch.setattr(jobs, "_PROCESS_STARTED", booted)
+        orphan = self._run(SyncResource.PRODUCTS, booted - timedelta(minutes=5))
+        current = self._run(SyncResource.ORDERS, booted + timedelta(seconds=1))
+
+        assert jobs.mark_stale_runs() == 1
+        orphan.refresh_from_db()
+        current.refresh_from_db()
+        assert orphan.status == SyncStatus.FAILED and orphan.error == jobs.CUT_SHORT
+        assert current.status == SyncStatus.RUNNING
+
+    def test_locally_a_run_from_another_process_is_left_alone(self, settings, monkeypatch):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.integrations import jobs
+        from apps.integrations.models import SyncResource
+
+        settings.AUTO_SYNC = False
+        monkeypatch.setattr(jobs, "_PROCESS_STARTED", timezone.now())
+        self._run(SyncResource.PRODUCTS, timezone.now() - timedelta(minutes=5))
+        assert jobs.mark_stale_runs() == 0
+
+    def test_a_cut_short_update_is_due_again_and_does_not_hold_figures(self, settings, monkeypatch):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.analytics import cache
+        from apps.integrations import jobs
+        from apps.integrations.models import SyncResource, SyncService
+        from apps.integrations.refresh import refresh_is_due
+
+        settings.AUTO_SYNC = True
+        booted = timezone.now()
+        monkeypatch.setattr(jobs, "_PROCESS_STARTED", booted)
+        self._run(SyncResource.REFRESH, booted - timedelta(minutes=3), service=SyncService.APP)
+
+        cache.clear()
+        assert cache.data_version()[-1] == cache._last_version[-1]  # not frozen
+        assert cache._frozen_tables is None
+        assert refresh_is_due() is True

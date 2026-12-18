@@ -1,8 +1,11 @@
 """Start long Shopify / Inkthreadable pulls from the UI without blocking a tab.
 
 The work runs in a background thread so the page can return immediately.
-Progress is the existing SyncRun rows. A stale 'running' row older than six
-hours is marked failed so a crashed job cannot block the next click.
+Progress is the existing SyncRun rows. A 'running' row that cannot still be
+running is marked as cut short, so it cannot block the next update: one older
+than six hours, or, on the hosted app (one server process), one started before
+this process did. Render restarts the app on every deploy and puts it to sleep
+when nobody is using it, which stops a background update part-way.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ import logging
 import threading
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import close_old_connections
 from django.utils import timezone
 
@@ -21,17 +25,27 @@ logger = logging.getLogger(__name__)
 _lock = threading.Lock()
 _running: set[str] = set()
 _STALE_AFTER = timedelta(hours=6)
+_PROCESS_STARTED = timezone.now()
+
+CUT_SHORT = "Did not finish: the app restarted or went to sleep part-way through. The next update starts again."
+
+
+def live_since():
+    """A 'running' row started before this moment is not really running."""
+    cutoff = timezone.now() - _STALE_AFTER
+    if getattr(settings, "AUTO_SYNC", False):
+        cutoff = max(cutoff, _PROCESS_STARTED)
+    return cutoff
 
 
 def mark_stale_runs() -> int:
-    cutoff = timezone.now() - _STALE_AFTER
     return SyncRun.objects.filter(
         status=SyncStatus.RUNNING,
-        started_at__lt=cutoff,
+        started_at__lt=live_since(),
     ).update(
         status=SyncStatus.FAILED,
         finished_at=timezone.now(),
-        error="Stopped because the previous run sat unfinished for more than six hours.",
+        error=CUT_SHORT,
     )
 
 

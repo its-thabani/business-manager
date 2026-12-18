@@ -105,8 +105,22 @@ def last_refresh() -> SyncRun | None:
 
 
 def refresh_is_due(now=None) -> bool:
+    """True when the last finished update is over 12 hours old.
+
+    An update that was cut short by a restart does not count, so the next
+    page view starts it again instead of waiting 12 hours.
+    """
+    from apps.integrations.jobs import CUT_SHORT, mark_stale_runs
+
+    mark_stale_runs()
     now = now or timezone.now()
-    previous = last_refresh()
+    previous = (
+        SyncRun.objects.filter(service=SyncService.APP, resource=SyncResource.REFRESH)
+        .exclude(status=SyncStatus.RUNNING)
+        .exclude(error=CUT_SHORT)
+        .order_by("-started_at")
+        .first()
+    )
     return previous is None or (previous.finished_at or previous.started_at) < now - REFRESH_EVERY
 
 
